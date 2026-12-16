@@ -25,7 +25,7 @@
                     Konfirmasi &amp; <span class="text-red-600">Invoice Reservasi</span>
                 </h1>
                 <p class="mt-1 text-xs text-slate-500">
-                    Pantau bukti pemesanan, QR Check-In, riwayat booking, serta notifikasi pembayaranmu di sini.
+                    Bukti reservasi, invoice, riwayat booking, dan notifikasi email akan tampil setelah kamu melakukan pemesanan.
                 </p>
             </div>
 
@@ -41,7 +41,7 @@
                 <button id="nav-tab-notif" class="relative flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-slate-600 transition hover:text-slate-900">
                     <i class="fa-regular fa-bell"></i>
                     <span>Notifikasi</span>
-                    <span id="notif-badge-count" class="ml-0.5 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">2</span>
+                    <span id="notif-badge-count" class="ml-0.5 hidden rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">0</span>
                 </button>
             </div>
         </section>
@@ -59,14 +59,11 @@
                             <span id="banner-pill" class="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">LUNAS / PAID</span>
                         </div>
                         <p id="banner-subtext" class="mt-1 text-xs text-slate-600">
-                            Bukti pemesanan dan kode QR Check-In telah dikirim ke WhatsApp &amp; Email Anda. Harap check-out 5 menit sebelum sesi berakhir.
+                            Detail reservasi dan bukti pembayaran akan ditampilkan di sini setelah transaksi berhasil.
                         </p>
                     </div>
                 </div>
                 <div class="flex shrink-0 items-center gap-2">
-                    <button id="btn-trigger-notif-demo" class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
-                        Simulasi Notifikasi
-                    </button>
                     <button id="btn-print-page" class="flex items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-red-600/20 transition hover:bg-red-700">
                         <i class="fa-solid fa-print"></i>
                         <span>Cetak / PDF</span>
@@ -85,59 +82,40 @@
                             <span class="rounded-md bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-200">Official Receipt</span>
                         </div>
                         <p class="mt-2 text-xs text-slate-300">Jl. Marina Emas No. 73 (Bumi Marina Emas Utara Blok F-19), Keputih, Sukolilo, Surabaya</p>
-                        <p class="text-xs text-slate-400">WhatsApp CS: +62 821-3966-2022 | nugas.space</p>
+                        <p class="text-xs text-slate-400">nugas.space</p>
                     </div>
                     <div class="sm:text-right">
                         <div class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Nomor Invoice</div>
                         <div class="mt-1 flex items-center gap-2 sm:justify-end">
-                            <span id="inv-code" class="font-mono text-base font-bold text-white sm:text-lg">INV/URB/20261112/0841</span>
+                            <span id="inv-code" class="font-mono text-base font-bold text-white sm:text-lg">Akan dibuat setelah reservasi tersimpan</span>
                             <button id="btn-copy-inv" class="no-print rounded-md bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-slate-200 transition hover:bg-white/20">Salin</button>
                         </div>
-                        <div id="inv-date-issued" class="mt-1 text-xs text-slate-400">Diterbitkan: 12 Nov 2026, 08:05 WIB</div>
+                        <div id="inv-date-issued" class="mt-1 text-xs text-slate-400">Diterbitkan: —</div>
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 gap-6 border-b border-slate-200 bg-slate-50 p-6 text-xs sm:p-8 md:grid-cols-3">
                     <div>
                         <span class="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-slate-400">Data Pemesan</span>
-                        <div id="inv-cust-name" class="text-sm font-bold text-slate-900">Ahmad Pratama</div>
-                        <div id="inv-cust-org" class="mt-0.5 text-slate-600">Institut Teknologi Sepuluh Nopember (ITS)</div>
-                        <div id="inv-cust-contact" class="mt-0.5 text-slate-500">0812-3456-7890 &bull; ahmad.pratama@student.its.ac.id</div>
+                        <div id="inv-cust-name" class="text-sm font-bold text-slate-900">—</div>
+                        <div id="inv-cust-org" class="mt-0.5 text-slate-600">—</div>
+                        <div id="inv-cust-contact" class="mt-0.5 text-slate-500">Nomor telepon dan email akan ditampilkan setelah reservasi</div>
                     </div>
 
                     <div>
                         <span class="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-slate-400">Detail Tempat &amp; Sesi</span>
-                        <div id="inv-space-name" class="text-sm font-bold text-red-600">Meja A-03 &mdash; Individual Desk</div>
-                        <div id="inv-zone" class="mt-0.5 text-slate-600">Lantai 1, No-Smoking Indoor (Full AC)</div>
-                        <div id="inv-schedule" class="mt-0.5 font-semibold text-slate-900">Kamis, 12 Nov 2026 &bull; 14:00 - 17:00 WIB (3 Jam)</div>
+                        <div id="inv-space-name" class="text-sm font-bold text-red-600">—</div>
+                        <div id="inv-zone" class="mt-0.5 text-slate-600">—</div>
+                        <div id="inv-schedule" class="mt-0.5 font-semibold text-slate-900">—</div>
                     </div>
 
                     <div class="flex items-center gap-4 md:justify-end">
                         <div class="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-                            <svg class="h-16 w-16 shrink-0" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <rect width="64" height="64" rx="6" fill="#FFFFFF"/>
-                                <rect x="4" y="4" width="18" height="18" rx="2" fill="#0F172A"/>
-                                <rect x="8" y="8" width="10" height="10" fill="#FFFFFF"/>
-                                <rect x="10" y="10" width="6" height="6" fill="#DC2626"/>
-                                <rect x="42" y="4" width="18" height="18" rx="2" fill="#0F172A"/>
-                                <rect x="46" y="8" width="10" height="10" fill="#FFFFFF"/>
-                                <rect x="48" y="10" width="6" height="6" fill="#DC2626"/>
-                                <rect x="4" y="42" width="18" height="18" rx="2" fill="#0F172A"/>
-                                <rect x="8" y="46" width="10" height="10" fill="#FFFFFF"/>
-                                <rect x="10" y="48" width="6" height="6" fill="#DC2626"/>
-                                <rect x="28" y="6" width="8" height="8" fill="#0F172A"/>
-                                <rect x="28" y="18" width="10" height="6" fill="#0F172A"/>
-                                <rect x="26" y="28" width="12" height="12" rx="2" fill="#DC2626"/>
-                                <rect x="42" y="28" width="8" height="12" fill="#0F172A"/>
-                                <rect x="54" y="28" width="6" height="6" fill="#0F172A"/>
-                                <rect x="28" y="44" width="8" height="16" fill="#0F172A"/>
-                                <rect x="40" y="46" width="10" height="8" fill="#0F172A"/>
-                                <rect x="52" y="42" width="8" height="18" fill="#0F172A"/>
-                            </svg>
+                            <div id="inv-qr-placeholder" class="flex h-16 w-16 shrink-0 items-center justify-center rounded-md border border-dashed border-slate-300 bg-slate-50 text-center text-[9px] font-semibold text-slate-400">QR<br>Belum tersedia</div>
                             <div>
                                 <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">QR Check-In</div>
-                                <div id="inv-checkin-code" class="font-mono text-sm font-extrabold text-slate-900">URB-841A</div>
-                                <div id="inv-payment-method" class="mt-0.5 text-[11px] font-semibold text-emerald-600">QRIS Terverifikasi</div>
+                                <div id="inv-checkin-code" class="font-mono text-sm font-extrabold text-slate-900">—</div>
+                                <div id="inv-payment-method" class="mt-0.5 text-[11px] font-semibold text-emerald-600">—</div>
                             </div>
                         </div>
                     </div>
@@ -157,12 +135,12 @@
                             <tbody class="divide-y divide-slate-100">
                                 <tr class="transition hover:bg-slate-50">
                                     <td class="p-4">
-                                        <div id="inv-item-title" class="text-sm font-bold text-slate-900">Sewa Meja Individual A-03 (Close Bill)</div>
+                                        <div id="inv-item-title" class="text-sm font-bold text-slate-900">Detail layanan akan tampil setelah reservasi</div>
                                         <div class="mt-0.5 text-[11px] text-slate-500">Fasilitas: WiFi up to 200 Mbps, Colokan Personal, Free Flow Air Minum, Free Printing Tugas</div>
                                     </td>
-                                    <td id="inv-item-rate" class="p-4 text-center font-semibold text-slate-700">IDR 5.000</td>
-                                    <td id="inv-item-duration" class="p-4 text-center font-semibold text-slate-700">3 Jam</td>
-                                    <td id="inv-item-subtotal" class="p-4 text-right font-extrabold text-slate-900">IDR 15.000</td>
+                                    <td id="inv-item-rate" class="p-4 text-center font-semibold text-slate-700">—</td>
+                                    <td id="inv-item-duration" class="p-4 text-center font-semibold text-slate-700">—</td>
+                                    <td id="inv-item-subtotal" class="p-4 text-right font-extrabold text-slate-900">—</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -182,7 +160,7 @@
                         <div class="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-5 text-xs">
                             <div class="flex justify-between text-slate-500">
                                 <span>Subtotal Layanan</span>
-                                <span id="inv-sum-sub" class="font-bold text-slate-800">IDR 15.000</span>
+                                <span id="inv-sum-sub" class="font-bold text-slate-800">—</span>
                             </div>
                             <div class="flex justify-between text-slate-500">
                                 <span>Potongan Voucher / Poin</span>
@@ -190,18 +168,15 @@
                             </div>
                             <div class="flex justify-between font-semibold text-emerald-600">
                                 <span>Cashback Poin (Sesi 14.00-21.00 WIB)</span>
-                                <span id="inv-sum-points">+1.500 Poin</span>
+                                <span id="inv-sum-points">—</span>
                             </div>
                             <div class="flex items-baseline justify-between border-t border-slate-200 pt-3">
                                 <span class="text-sm font-extrabold text-slate-900">TOTAL PEMBAYARAN</span>
-                                <span id="inv-sum-total" class="text-2xl font-extrabold text-red-600">IDR 15.000</span>
+                                <span id="inv-sum-total" class="text-2xl font-extrabold text-red-600">—</span>
                             </div>
                             <div class="no-print flex flex-wrap gap-2 pt-3">
-                                <button id="btn-toggle-status" class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-semibold text-slate-700 transition hover:bg-slate-100">
-                                    Ubah Status Bayar
-                                </button>
-                                <button id="btn-wa-share" class="flex-1 rounded-lg bg-emerald-600 px-3 py-2.5 font-semibold text-white transition hover:bg-emerald-700">
-                                    <i class="fa-brands fa-whatsapp mr-1"></i> Kirim ke WhatsApp
+                                <button id="btn-email-share" class="flex-1 rounded-lg bg-red-600 px-3 py-2.5 font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50" disabled>
+                                    <i class="fa-regular fa-envelope mr-1"></i> Kirim ke Email
                                 </button>
                             </div>
                         </div>
@@ -215,21 +190,21 @@
             <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
                 <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                     <div class="text-xs font-medium text-slate-400">Total Booking</div>
-                    <div id="stat-total-bookings" class="mt-1 text-xl font-extrabold text-slate-900">5 Sesi</div>
+                    <div id="stat-total-bookings" class="mt-1 text-xl font-extrabold text-slate-900">0 Sesi</div>
                 </div>
                 <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                     <div class="text-xs font-medium text-slate-400">Total Jam Nugas</div>
-                    <div id="stat-total-hours" class="mt-1 text-xl font-extrabold text-slate-900">16 Jam</div>
+                    <div id="stat-total-hours" class="mt-1 text-xl font-extrabold text-slate-900">0 Jam</div>
                 </div>
                 <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                     <div class="text-xs font-medium text-slate-400">Saldo Poin Aktif</div>
-                    <div id="stat-total-points" class="mt-1 text-xl font-extrabold text-emerald-600">4.500 Poin</div>
+                    <div id="stat-total-points" class="mt-1 text-xl font-extrabold text-emerald-600">0 Poin</div>
                     <div class="mt-1 text-[11px] text-slate-400">Berlaku 7 hari &bull; Tukar 10.00-14.00 WIB</div>
                 </div>
                 <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                     <div class="text-xs font-medium text-slate-400">Cabang Favorit</div>
-                    <div class="mt-1 text-base font-extrabold text-red-600">Surabaya Keputih</div>
-                    <div class="mt-1 text-[11px] text-slate-400">Jl. Marina Emas 73</div>
+                    <div class="mt-1 text-base font-extrabold text-red-600">—</div>
+                    <div class="mt-1 text-[11px] text-slate-400">—</div>
                 </div>
             </div>
 
@@ -257,12 +232,9 @@
                 <div class="flex flex-col justify-between gap-3 border-b border-slate-100 p-6 sm:flex-row sm:items-center">
                     <div>
                         <h2 class="text-lg font-extrabold text-slate-900">Notifikasi <span class="text-red-600">Konfirmasi Pemesanan</span></h2>
-                        <p class="mt-0.5 text-xs text-slate-500">Riwayat pemberitahuan sistem, pengingat check-out Close Bill, dan pratinjau pesan WhatsApp/Email.</p>
+                        <p class="mt-0.5 text-xs text-slate-500">Riwayat pemberitahuan reservasi dan pembayaran yang dikirim melalui email.</p>
                     </div>
                     <div class="flex items-center gap-2">
-                        <button id="btn-add-sample-notif" class="rounded-lg bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-100">
-                            + Simulasi Notif Baru
-                        </button>
                         <button id="btn-mark-all-read" class="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100">
                             Tandai Semua Dibaca
                         </button>
@@ -275,34 +247,14 @@
                     <div class="space-y-4 bg-slate-50 p-6">
                         <div class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Pratinjau Pesan Otomatis</div>
 
-                        <div class="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                            <div class="flex items-center justify-between">
-                                <span class="flex items-center gap-1.5 text-[11px] font-bold text-emerald-600">
-                                    <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
-                                    WhatsApp Bot NUGAS Space
-                                </span>
-                                <span class="text-[10px] text-slate-400">Otomatis</span>
-                            </div>
-                            <div class="space-y-1.5 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-[11px] leading-relaxed text-slate-700">
-                                <p><strong>Halo Ahmad Pratama!</strong> Reservasi kamu di <strong>NUGAS Space Surabaya Keputih</strong> sudah terkonfirmasi.</p>
-                                <p>
-                                    📌 Kode: <span class="font-mono font-bold">INV/URB/20261112/0841</span><br>
-                                    🪑 Meja: <strong>A-03 (Individual Desk)</strong><br>
-                                    🕒 Jadwal: <strong>12 Nov 2026, 14:00 - 17:00 WIB</strong><br>
-                                    💳 Status: <strong>LUNAS (IDR 15.000)</strong>
-                                </p>
-                                <p class="text-[10px] text-slate-500">Tunjukkan QR Check-In ke staf saat tiba. Ingat check-out 5 menit sebelum selesai ya!</p>
-                            </div>
-                        </div>
-
-                        <div class="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+<div class="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                             <div class="flex items-center justify-between">
                                 <span class="text-[11px] font-bold text-red-600">Konfirmasi Email (E-Ticket)</span>
-                                <span class="text-[10px] text-slate-400">no-reply@nugas.space</span>
+                                <span class="text-[10px] text-slate-400">Email notifikasi NUGAS Space</span>
                             </div>
                             <div class="space-y-1 text-[11px] text-slate-600">
-                                <div class="font-bold text-slate-900">Subjek: [NUGAS Space] Bukti Reservasi Meja A-03 Berhasil</div>
-                                <p>Kamu mendapatkan <strong>+1.500 Cashback Poin</strong> yang dapat ditukarkan pada sesi pagi (10.00 - 14.00 WIB) dalam 7 hari ke depan.</p>
+                                <div class="font-bold text-slate-900">Subjek: Konfirmasi Reservasi NUGAS Space</div>
+                                <p>Email akan berisi nomor invoice, detail tempat, jadwal, dan status pembayaran berdasarkan data reservasi yang tersimpan.</p>
                             </div>
                         </div>
                     </div>

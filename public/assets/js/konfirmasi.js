@@ -1,106 +1,3 @@
-const defaultBookingHistoryData = [
-  {
-    id: 'INV/URB/20261112/0841',
-    checkinCode: 'URB-841A',
-    dateIssued: '12 Nov 2026, 08:05 WIB',
-    custName: 'Ahmad Pratama',
-    custOrg: 'Institut Teknologi Sepuluh Nopember (ITS)',
-    custContact: '0812-3456-7890 \u2022 ahmad.pratama@student.its.ac.id',
-    deskName: 'Meja A-03',
-    deskType: 'Individual Desk',
-    zone: 'Lantai 1, No-Smoking Indoor (Full AC)',
-    schedule: 'Kamis, 12 Nov 2026 \u2022 14:00 - 17:00 WIB (3 Jam)',
-    rate: 5000,
-    duration: 3,
-    discount: 0,
-    pointsEarned: 1500,
-    total: 15000,
-    paymentMethod: 'QRIS Terverifikasi',
-    status: 'active',
-    statusLabel: 'AKTIF / LUNAS'
-  },
-  {
-    id: 'INV/URB/20261113/0912',
-    checkinCode: 'URB-912B',
-    dateIssued: '12 Nov 2026, 07:50 WIB',
-    custName: 'Ahmad Pratama',
-    custOrg: 'Institut Teknologi Sepuluh Nopember (ITS)',
-    custContact: '0812-3456-7890 \u2022 ahmad.pratama@student.its.ac.id',
-    deskName: 'Study Room A',
-    deskType: 'Study Room (Privat 1-11 Org)',
-    zone: 'Lantai 1, Ruang Rapat Kedap Suara',
-    schedule: 'Jumat, 13 Nov 2026 \u2022 19:00 - 21:00 WIB (2 Jam)',
-    rate: 40000,
-    duration: 2,
-    discount: 0,
-    pointsEarned: 8000,
-    total: 80000,
-    paymentMethod: 'Menunggu QRIS / Tunai',
-    status: 'pending',
-    statusLabel: 'MENUNGGU BAYAR'
-  },
-  {
-    id: 'INV/URB/20261109/0520',
-    checkinCode: 'URB-520C',
-    dateIssued: '09 Nov 2026, 13:45 WIB',
-    custName: 'Ahmad Pratama',
-    custOrg: 'Institut Teknologi Sepuluh Nopember (ITS)',
-    custContact: '0812-3456-7890 \u2022 ahmad.pratama@student.its.ac.id',
-    deskName: 'Meja G-01',
-    deskType: 'Group Desk (4 Pax)',
-    zone: 'Lantai 1, Area Kolaborasi Kelompok',
-    schedule: 'Senin, 09 Nov 2026 \u2022 15:00 - 19:00 WIB (4 Jam)',
-    rate: 20000,
-    duration: 4,
-    discount: 0,
-    pointsEarned: 8000,
-    total: 80000,
-    paymentMethod: 'QRIS Terverifikasi',
-    status: 'completed',
-    statusLabel: 'SELESAI'
-  },
-  {
-    id: 'INV/URB/20261106/0311',
-    checkinCode: 'URB-311D',
-    dateIssued: '06 Nov 2026, 09:50 WIB',
-    custName: 'Ahmad Pratama',
-    custOrg: 'Institut Teknologi Sepuluh Nopember (ITS)',
-    custContact: '0812-3456-7890 \u2022 ahmad.pratama@student.its.ac.id',
-    deskName: 'Meja B-04',
-    deskType: 'Individual Desk (Happy Hour)',
-    zone: 'Lantai 1, No-Smoking Indoor (Full AC)',
-    schedule: 'Jumat, 06 Nov 2026 \u2022 10:00 - 13:00 WIB (3 Jam)',
-    rate: 3000,
-    duration: 3,
-    discount: 0,
-    pointsEarned: 0,
-    total: 9000,
-    paymentMethod: 'Tunai Kasir',
-    status: 'completed',
-    statusLabel: 'SELESAI'
-  },
-  {
-    id: 'INV/URB/20261103/0198',
-    checkinCode: 'URB-198E',
-    dateIssued: '03 Nov 2026, 20:10 WIB',
-    custName: 'Ahmad Pratama',
-    custOrg: 'Institut Teknologi Sepuluh Nopember (ITS)',
-    custContact: '0812-3456-7890 \u2022 ahmad.pratama@student.its.ac.id',
-    deskName: 'Meja A-01',
-    deskType: 'Individual Desk',
-    zone: 'Lantai 2, Smoking Indoor (Full AC)',
-    schedule: 'Selasa, 03 Nov 2026 \u2022 21:00 - 01:00 WIB (4 Jam)',
-    rate: 3000,
-    duration: 4,
-    discount: 0,
-    pointsEarned: 0,
-    total: 12000,
-    paymentMethod: 'Dibatalkan Pengguna',
-    status: 'cancelled',
-    statusLabel: 'DIBATALKAN'
-  }
-];
-
 function loadStoredBookingsForInvoice() {
   try {
     const stored = JSON.parse(localStorage.getItem('UrbanSpaceTransactions') || '[]');
@@ -118,22 +15,23 @@ function loadStoredBookingsForInvoice() {
       return {
         id: 'INV/URB/' + tx.id,
         checkinCode: 'URB-' + String(tx.id).slice(-4),
-        dateIssued: new Date(tx.createdAt || Date.now()).toLocaleString('id-ID'),
-        custName: tx.name || 'Mahasiswa NUGAS Space',
-        custOrg: 'Member NUGAS Space',
-        custContact: tx.phone || '-',
-        deskName: !Number.isNaN(deskNum) ? ('Meja #' + deskNum) : (tx.space || 'Workspace'),
-        deskType: tx.space || 'Individual Desk',
-        zone: !Number.isNaN(deskNum)
+        dateIssued: tx.createdAt ? new Date(tx.createdAt).toLocaleString('id-ID') : '-',
+        custName: tx.name || '-',
+        custOrg: tx.organization || '-',
+        custContact: [tx.phone, tx.email].filter(Boolean).join(' • ') || '-',
+        email: tx.email || '',
+        deskName: !Number.isNaN(deskNum) ? ('Meja #' + deskNum) : (tx.space || '-'),
+        deskType: tx.space || '-',
+        zone: tx.zone || (!Number.isNaN(deskNum)
           ? (deskNum <= 52 ? 'Lantai 1 • Non-Smoking Indoor' : (deskNum >= 76 ? 'Lantai 2 • Smoking Indoor' : 'Lantai 2 • Non-Smoking Indoor'))
-          : 'Surabaya Keputih',
-        schedule: tx.date + ' \u2022 ' + tx.time + ' WIB (' + duration + ' Jam)',
+          : '-'),
+        schedule: tx.date && tx.time ? (tx.date + ' \u2022 ' + tx.time + ' WIB (' + duration + ' Jam)') : '-',
         rate: rate,
         duration: duration,
-        discount: 0,
-        pointsEarned: Math.round(total * 0.1),
+        discount: Number(tx.discount || 0),
+        pointsEarned: Number(tx.pointsEarned || 0),
         total: total,
-        paymentMethod: tx.paymentProvider || tx.paymentMethod || 'Cash',
+        paymentMethod: tx.paymentProvider || tx.paymentMethod || '-',
         status: status,
         statusLabel: statusLabel
       };
@@ -143,48 +41,20 @@ function loadStoredBookingsForInvoice() {
   }
 }
 
-const bookingHistoryData = [...loadStoredBookingsForInvoice(), ...defaultBookingHistoryData];
+// Hanya tampilkan transaksi nyata yang tersimpan dari proses reservasi.
+const bookingHistoryData = loadStoredBookingsForInvoice();
 
-let notificationsData = [
-  {
-    id: 1,
-    title: 'Pembayaran QRIS Terkonfirmasi (LUNAS)',
-    desc: 'Invoice INV/URB/20261112/0841 untuk Meja A-03 (14:00 - 17:00 WIB) telah berhasil dibayar sebesar IDR 15.000.',
-    time: '5 menit yang lalu',
-    type: 'success',
-    unread: true,
-    invoiceId: 'INV/URB/20261112/0841'
-  },
-  {
-    id: 2,
-    title: 'Menunggu Pembayaran Reservasi Study Room A',
-    desc: 'Segera selesaikan pembayaran IDR 80.000 untuk jadwal Jumat, 13 Nov 2026 (19:00 - 21:00 WIB) sebelum batas waktu habis.',
-    time: '20 menit yang lalu',
-    type: 'warning',
-    unread: true,
-    invoiceId: 'INV/URB/20261113/0912'
-  },
-  {
-    id: 3,
-    title: 'Cashback +1.500 Poin Ditambahkan',
-    desc: 'Selamat! Kamu mendapat poin loyalitas 10% dari sesi sore. Tukarkan poinmu pada sesi pagi (10.00 - 14.00 WIB).',
-    time: 'Kemarin, 19:05 WIB',
-    type: 'info',
-    unread: false,
-    invoiceId: 'INV/URB/20261109/0520'
-  },
-  {
-    id: 4,
-    title: 'Pengingat Check-Out Close Bill',
-    desc: 'Sesi nugas di Meja G-01 telah selesai. Terima kasih telah melakukan check-out tepat waktu.',
-    time: '09 Nov 2026, 18:55 WIB',
-    type: 'info',
-    unread: false,
-    invoiceId: 'INV/URB/20261109/0520'
+// Notifikasi ditampilkan hanya jika dibuat dari proses transaksi nyata.
+let notificationsData = (() => {
+  try {
+    const stored = JSON.parse(localStorage.getItem('UrbanSpaceNotifications') || '[]');
+    return Array.isArray(stored) ? stored : [];
+  } catch (error) {
+    return [];
   }
-];
+})();
 
-let activeInvoice = bookingHistoryData[0];
+let activeInvoice = bookingHistoryData[0] || null;
 let currentFilter = 'all';
 
 const navTabInvoice = document.getElementById('nav-tab-invoice');
@@ -250,41 +120,66 @@ function showToast(title, msg, isSuccess = true) {
 document.getElementById('btn-close-toast').addEventListener('click', hideToast);
 
 function renderInvoice(item) {
-  activeInvoice = item;
-  document.getElementById('inv-code').textContent = item.id;
-  document.getElementById('inv-date-issued').textContent = 'Diterbitkan: ' + item.dateIssued;
-  document.getElementById('inv-cust-name').textContent = item.custName;
-  document.getElementById('inv-cust-org').textContent = item.custOrg;
-  document.getElementById('inv-cust-contact').textContent = item.custContact;
-  document.getElementById('inv-space-name').textContent = item.deskName + ' \u2014 ' + item.deskType;
-  document.getElementById('inv-zone').textContent = item.zone;
-  document.getElementById('inv-schedule').textContent = item.schedule;
-  document.getElementById('inv-checkin-code').textContent = item.checkinCode;
-  document.getElementById('inv-payment-method').textContent = item.paymentMethod;
+  activeInvoice = item || null;
 
-  document.getElementById('inv-item-title').textContent = 'Sewa ' + item.deskName + ' - ' + item.deskType + ' (Close Bill)';
-  document.getElementById('inv-item-rate').textContent = 'IDR ' + item.rate.toLocaleString('id-ID');
-  document.getElementById('inv-item-duration').textContent = item.duration + ' Jam';
-  document.getElementById('inv-item-subtotal').textContent = 'IDR ' + item.total.toLocaleString('id-ID');
-  document.getElementById('inv-sum-sub').textContent = 'IDR ' + item.total.toLocaleString('id-ID');
-  document.getElementById('inv-sum-disc').textContent = 'IDR ' + item.discount.toLocaleString('id-ID');
-  document.getElementById('inv-sum-points').textContent = '+' + item.pointsEarned.toLocaleString('id-ID') + ' Poin';
-  document.getElementById('inv-sum-total').textContent = 'IDR ' + item.total.toLocaleString('id-ID');
+  const fields = {
+    'inv-code': item ? item.id : 'Belum tersedia',
+    'inv-date-issued': item ? ('Diterbitkan: ' + item.dateIssued) : 'Invoice akan diterbitkan setelah reservasi tersimpan.',
+    'inv-cust-name': item ? item.custName : 'Belum ada data pemesan',
+    'inv-cust-org': item ? item.custOrg : '—',
+    'inv-cust-contact': item ? item.custContact : '—',
+    'inv-space-name': item ? (item.deskName + ' — ' + item.deskType) : 'Belum ada data tempat',
+    'inv-zone': item ? item.zone : '—',
+    'inv-schedule': item ? item.schedule : '—',
+    'inv-checkin-code': item ? item.checkinCode : '—',
+    'inv-payment-method': item ? item.paymentMethod : '—',
+    'inv-item-title': item ? ('Sewa ' + item.deskName + ' - ' + item.deskType) : 'Belum ada layanan',
+    'inv-item-rate': item ? ('IDR ' + item.rate.toLocaleString('id-ID')) : '—',
+    'inv-item-duration': item ? (item.duration + ' Jam') : '—',
+    'inv-item-subtotal': item ? ('IDR ' + item.total.toLocaleString('id-ID')) : '—',
+    'inv-sum-sub': item ? ('IDR ' + item.total.toLocaleString('id-ID')) : '—',
+    'inv-sum-disc': item ? ('IDR ' + item.discount.toLocaleString('id-ID')) : '—',
+    'inv-sum-points': item ? ('+' + item.pointsEarned.toLocaleString('id-ID') + ' Poin') : '—',
+    'inv-sum-total': item ? ('IDR ' + item.total.toLocaleString('id-ID')) : '—'
+  };
+
+  Object.entries(fields).forEach(([id, value]) => {
+    const element = document.getElementById(id);
+    if (element) element.textContent = value;
+  });
 
   const banner = document.getElementById('confirmation-banner');
   const iconBox = document.getElementById('banner-icon-box');
   const heading = document.getElementById('banner-heading');
   const pill = document.getElementById('banner-pill');
   const subtext = document.getElementById('banner-subtext');
+  const emailButton = document.getElementById('btn-email-share');
+  const copyButton = document.getElementById('btn-copy-inv');
+
+  if (!item) {
+    banner.className = 'no-print bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm';
+    iconBox.className = 'w-10 h-10 rounded-lg bg-slate-500 text-white flex items-center justify-center text-lg font-bold shrink-0 shadow-sm';
+    iconBox.textContent = 'i';
+    heading.textContent = 'Belum Ada Reservasi';
+    pill.className = 'hidden';
+    pill.textContent = '';
+    subtext.textContent = 'Data invoice dan QR Check-In akan muncul otomatis setelah kamu menyelesaikan reservasi.';
+    if (emailButton) emailButton.disabled = true;
+    if (copyButton) copyButton.disabled = true;
+    return;
+  }
+
+  if (emailButton) emailButton.disabled = !item.email;
+  if (copyButton) copyButton.disabled = false;
 
   if (item.status === 'active' || item.status === 'completed') {
     banner.className = 'no-print bg-emerald-50 border border-emerald-200 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm';
     iconBox.className = 'w-10 h-10 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-lg font-bold shrink-0 shadow-sm';
-    iconBox.textContent = '\u2713';
+    iconBox.textContent = '✓';
     heading.textContent = item.status === 'completed' ? 'Sesi Booking Selesai' : 'Reservasi Terkonfirmasi!';
     pill.className = 'px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wider';
     pill.textContent = item.statusLabel;
-    subtext.textContent = 'Bukti pemesanan dan kode QR Check-In siap digunakan. Harap check-out 5 menit sebelum sesi berakhir.';
+    subtext.textContent = 'Bukti reservasi tersedia. Tunjukkan kode Check-In kepada staf saat tiba.';
   } else if (item.status === 'pending') {
     banner.className = 'no-print bg-amber-50 border border-amber-200 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm';
     iconBox.className = 'w-10 h-10 rounded-lg bg-amber-600 text-white flex items-center justify-center text-lg font-bold shrink-0 shadow-sm';
@@ -292,19 +187,23 @@ function renderInvoice(item) {
     heading.textContent = 'Menunggu Pembayaran';
     pill.className = 'px-2.5 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-bold uppercase tracking-wider';
     pill.textContent = item.statusLabel;
-    subtext.textContent = 'Selesaikan pembayaran via QRIS atau Tunai di kasir onsite sebelum jadwal dimulai.';
+    subtext.textContent = 'Selesaikan pembayaran sesuai instruksi yang tersedia pada halaman reservasi.';
   } else {
     banner.className = 'no-print bg-slate-100 border border-slate-300 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm';
     iconBox.className = 'w-10 h-10 rounded-lg bg-slate-500 text-white flex items-center justify-center text-lg font-bold shrink-0 shadow-sm';
-    iconBox.textContent = '\u2715';
+    iconBox.textContent = '✕';
     heading.textContent = 'Reservasi Dibatalkan';
     pill.className = 'px-2.5 py-0.5 rounded-full bg-slate-600 text-white text-[10px] font-bold uppercase tracking-wider';
     pill.textContent = item.statusLabel;
-    subtext.textContent = 'Pemesanan ini telah dibatalkan oleh pengguna.';
+    subtext.textContent = 'Pemesanan ini telah dibatalkan.';
   }
 }
 
 document.getElementById('btn-copy-inv').addEventListener('click', () => {
+  if (!activeInvoice) {
+    showToast('Invoice Belum Tersedia', 'Lakukan reservasi terlebih dahulu.', false);
+    return;
+  }
   const code = activeInvoice.id;
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(code).then(() => {
@@ -319,38 +218,32 @@ document.getElementById('btn-print-page').addEventListener('click', () => {
   window.print();
 });
 
-document.getElementById('btn-toggle-status').addEventListener('click', () => {
-  if (activeInvoice.status === 'pending') {
-    activeInvoice.status = 'active';
-    activeInvoice.statusLabel = 'AKTIF / LUNAS';
-    activeInvoice.paymentMethod = 'QRIS Terverifikasi';
-    showToast('Pembayaran Lunas!', 'Invoice ' + activeInvoice.id + ' kini berstatus AKTIF / LUNAS.');
-  } else if (activeInvoice.status === 'active') {
-    activeInvoice.status = 'pending';
-    activeInvoice.statusLabel = 'MENUNGGU BAYAR';
-    activeInvoice.paymentMethod = 'Menunggu QRIS / Tunai';
-    showToast('Status Diubah', 'Invoice ' + activeInvoice.id + ' diubah ke Menunggu Pembayaran.', false);
-  } else {
-    showToast('Info Status', 'Hanya invoice aktif atau menunggu bayar yang dapat diubah statusnya.', false);
+document.getElementById('btn-email-share').addEventListener('click', () => {
+  if (!activeInvoice) {
+    showToast('Invoice Belum Tersedia', 'Lakukan reservasi terlebih dahulu.', false);
     return;
   }
-  renderInvoice(activeInvoice);
-  renderHistory();
-});
 
-document.getElementById('btn-wa-share').addEventListener('click', () => {
-  const msg = encodeURIComponent(
-    'Halo NUGAS Space, berikut bukti reservasi saya:\n' +
-    'Invoice: ' + activeInvoice.id + '\n' +
-    'Meja: ' + activeInvoice.deskName + ' (' + activeInvoice.deskType + ')\n' +
+  if (!activeInvoice.email) {
+    showToast('Email Belum Tersedia', 'Alamat email belum tersimpan pada data reservasi.', false);
+    return;
+  }
+
+  const subject = encodeURIComponent('Konfirmasi Reservasi NUGAS Space - ' + activeInvoice.id);
+  const body = encodeURIComponent(
+    'Halo ' + activeInvoice.custName + ',\n\n' +
+    'Berikut detail reservasi NUGAS Space Anda:\n' +
+    'Nomor invoice: ' + activeInvoice.id + '\n' +
+    'Tempat: ' + activeInvoice.deskName + ' (' + activeInvoice.deskType + ')\n' +
     'Jadwal: ' + activeInvoice.schedule + '\n' +
-    'Total: IDR ' + activeInvoice.total.toLocaleString('id-ID')
+    'Total: IDR ' + activeInvoice.total.toLocaleString('id-ID') + '\n' +
+    'Status: ' + activeInvoice.statusLabel + '\n\n' +
+    'Terima kasih telah menggunakan NUGAS Space.'
   );
-  window.open('https://wa.me/6282139662022?text=' + msg, '_blank');
-});
 
-document.getElementById('btn-trigger-notif-demo').addEventListener('click', () => {
-  showToast('Notifikasi Konfirmasi Terkirim', 'WhatsApp & Email bukti booking ' + activeInvoice.id + ' telah dikirim.');
+  window.location.href = 'mailto:' + encodeURIComponent(activeInvoice.email) +
+    '?subject=' + subject + '&body=' + body;
+  showToast('Email Siap Dikirim', 'Aplikasi email akan dibuka untuk alamat ' + activeInvoice.email + '.');
 });
 
 function getStatusBadgeClass(status) {
@@ -367,6 +260,8 @@ function renderHistory() {
   document.getElementById('stat-total-bookings').textContent = bookingHistoryData.length + ' Sesi';
   const totalHours = bookingHistoryData.reduce((sum, b) => sum + Number(b.duration || 0), 0);
   document.getElementById('stat-total-hours').textContent = totalHours + ' Jam';
+  const totalPoints = bookingHistoryData.reduce((sum, b) => sum + Number(b.pointsEarned || 0), 0);
+  document.getElementById('stat-total-points').textContent = totalPoints.toLocaleString('id-ID') + ' Poin';
 
   const filtered = bookingHistoryData.filter(item => {
     const matchFilter = currentFilter === 'all' || item.status === currentFilter;
@@ -380,7 +275,7 @@ function renderHistory() {
   if (filtered.length === 0) {
     container.innerHTML = `
       <div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-xs text-slate-500">
-        Tidak ada riwayat pemesanan yang sesuai dengan filter atau pencarian Anda.
+        Belum ada riwayat reservasi. Riwayat akan muncul setelah kamu melakukan pemesanan.
       </div>
     `;
     return;
@@ -453,6 +348,15 @@ function renderNotifications() {
   badge.textContent = unreadCount;
   badge.classList.toggle('hidden', unreadCount === 0);
 
+  if (notificationsData.length === 0) {
+    listEl.innerHTML = `
+      <div class="p-8 text-center text-xs text-slate-500">
+        Belum ada notifikasi. Pemberitahuan akan muncul setelah ada aktivitas reservasi atau pembayaran.
+      </div>
+    `;
+    return;
+  }
+
   listEl.innerHTML = notificationsData.map(n => {
     let dotColor = 'bg-slate-400';
     if (n.type === 'success') dotColor = 'bg-emerald-500';
@@ -499,21 +403,6 @@ document.getElementById('btn-mark-all-read').addEventListener('click', () => {
   notificationsData.forEach(n => { n.unread = false; });
   renderNotifications();
   showToast('Semua Dibaca', 'Seluruh notifikasi konfirmasi telah ditandai sudah dibaca.');
-});
-
-document.getElementById('btn-add-sample-notif').addEventListener('click', () => {
-  const newId = Date.now();
-  notificationsData.unshift({
-    id: newId,
-    title: 'Pengingat Sesi Nugas Dimulai 15 Menit Lagi',
-    desc: 'Meja A-03 di Lantai 1 No-Smoking Indoor siap ditempati. Jangan lupa tunjukkan QR Check-In URB-841A ke staf.',
-    time: 'Baru saja',
-    type: 'success',
-    unread: true,
-    invoiceId: 'INV/URB/20261112/0841'
-  });
-  renderNotifications();
-  showToast('Notifikasi Baru Masuk', 'Pengingat sesi nugas di Meja A-03 baru saja diterima.');
 });
 
 renderInvoice(activeInvoice);
