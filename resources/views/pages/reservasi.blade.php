@@ -122,10 +122,6 @@
                         </div>
                     </div>
 
-                    <div class="rounded-lg bg-amber-50 p-4 text-xs leading-relaxed text-amber-800">
-                        <i class="fa-solid fa-circle-info mr-1"></i>
-                        Reservasi dirender melalui Laravel Blade dan siap disambungkan ke tabel database Eloquent Laravel.
-                    </div>
 
                     <button type="submit"
                         class="w-full rounded-lg bg-red-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-red-600/20 transition hover:bg-red-700 active:scale-[0.99]">

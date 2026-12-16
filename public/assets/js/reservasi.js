@@ -131,14 +131,12 @@ function setTodayAsMinimum() {
                 (deskSelection.duration ? " selama " + deskSelection.duration + " jam" : "");
         }
 
-        if (deskSelection.duration) {
-            durationInput.disabled = true;
-        }
     }
 
-    // Tanggal dan jam tetap bisa diedit
+    // Tanggal, jam, dan durasi tetap bisa diedit
     bookingDate.readOnly = false;
     startTime.readOnly = false;
+    durationInput.disabled = false;
 }
 
 

@@ -13,7 +13,7 @@
     <main class="mx-auto w-[90%] max-w-6xl py-8">
 
         <!-- Judul & Deskripsi Halaman -->
-        <section class="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <section class="mb-6">
             <div>
                 <h1 class="mt-2 text-2xl font-extrabold text-slate-900 md:text-3xl">
                     Pilih Meja dari <span class="text-red-600">Denah Ruangan</span>
@@ -21,26 +21,6 @@
                 <p class="mt-1 text-xs text-slate-500">
                     Atur tanggal dan waktu kedatanganmu, lalu klik langsung nomor meja pada denah di bawah ini.
                 </p>
-            </div>
-
-            <!-- Tombol Switch Lantai Cepat di Atas -->
-            <div class="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
-                <button
-                    type="button"
-                    id="topBtnFloor1"
-                    onclick="switchFloor(1)"
-                    class="rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white transition"
-                >
-                    <i class="fa-solid fa-layer-group mr-1.5"></i> Lantai 1 (Meja 1 - 52)
-                </button>
-                <button
-                    type="button"
-                    id="topBtnFloor2"
-                    onclick="switchFloor(2)"
-                    class="rounded-lg px-4 py-2 text-xs font-semibold text-slate-600 transition hover:text-slate-900"
-                >
-                    <i class="fa-solid fa-smoking mr-1.5"></i> Lantai 2 (Meja 53 - 98)
-                </button>
             </div>
         </section>
 
@@ -174,19 +154,7 @@
                             <div id="lowerWingDesks"></div>
                         </div>
 
-                        <div class="flex flex-1 items-end justify-end gap-6 pb-2 pl-8 pt-6">
-                            <div class="flex flex-col items-center justify-center rounded-xl border border-slate-100 bg-white p-4 shadow-sm">
-                                <span class="text-xs font-extrabold text-teal-800">B</span>
-                                <div class="my-1 flex items-center gap-2">
-                                    <span class="text-xs font-extrabold text-teal-800">S</span>
-                                    <div class="relative flex h-12 w-12 items-center justify-center rounded-full border-2 border-orange-600/80 text-orange-600">
-                                        <i class="fa-regular fa-compass text-3xl"></i>
-                                    </div>
-                                    <span class="text-xs font-extrabold text-teal-800">U</span>
-                                </div>
-                                <span class="text-xs font-extrabold text-teal-800">T</span>
-                            </div>
-
+                        <div class="flex flex-1 items-end justify-end pb-2 pl-8 pt-6">
                             <div class="w-56 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                                 <p id="switchFloorTitle" class="text-center text-xs font-medium text-slate-500">
                                     Lihat Denah Lantai 2
