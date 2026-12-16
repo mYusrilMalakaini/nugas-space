@@ -75,7 +75,7 @@
       <div class="font-bold text-sm text-white" id="toast-title">Konfirmasi Berhasil</div>
       <p class="text-slate-300 mt-0.5 leading-relaxed" id="toast-message">Reservasi meja Anda telah terkonfirmasi.</p>
     </div>
-    <button id="btn-close-toast" class="text-slate-400 hover:text-white text-xs font-bold px-1">✕</button>
+    <button id="btn-close-toast" type="button" aria-label="Tutup notifikasi" title="Tutup notifikasi" class="text-slate-400 hover:text-white text-xs font-bold px-1">✕</button>
   </div>
 
   <!-- MAIN CONTENT (Container & Header gaya Fasilitas.html) -->
@@ -622,26 +622,40 @@
     navTabNotif.addEventListener('click', () => switchTab('notif'));
 
     let toastTimer = null;
+
+    // Menutup notifikasi dan menghentikan timer agar tombol X selalu berfungsi.
+    function hideToast() {
+      toastPopup.classList.remove('translate-y-0', 'opacity-100');
+      toastPopup.classList.add('translate-y-24', 'opacity-0', 'pointer-events-none');
+
+      if (toastTimer) {
+        clearTimeout(toastTimer);
+        toastTimer = null;
+      }
+    }
+
     function showToast(title, msg, isSuccess = true) {
+      // Hentikan timer notifikasi sebelumnya jika masih berjalan.
+      if (toastTimer) {
+        clearTimeout(toastTimer);
+        toastTimer = null;
+      }
+
       toastTitle.textContent = title;
       toastMessage.textContent = msg;
-      toastIcon.textContent = isSuccess ? '\u2713' : '!';
+      toastIcon.textContent = isSuccess ? '\\u2713' : '!';
       toastIcon.className = isSuccess
         ? 'w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold shrink-0'
         : 'w-8 h-8 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold shrink-0';
 
       toastPopup.classList.remove('translate-y-24', 'opacity-0', 'pointer-events-none');
       toastPopup.classList.add('translate-y-0', 'opacity-100');
-      if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        toastPopup.classList.add('translate-y-24', 'opacity-0', 'pointer-events-none');
-        toastPopup.classList.remove('translate-y-0', 'opacity-100');
-      }, 4000);
+
+      // Notifikasi otomatis hilang setelah 4 detik.
+      toastTimer = setTimeout(hideToast, 4000);
     }
 
-    document.getElementById('btn-close-toast').addEventListener('click', () => {
-      toastPopup.classList.add('translate-y-24', 'opacity-0', 'pointer-events-none');
-    });
+    document.getElementById('btn-close-toast').addEventListener('click', hideToast);
 
     // =========================================
     // RENDER INVOICE DETAIL
