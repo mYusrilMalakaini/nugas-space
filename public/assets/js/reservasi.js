@@ -82,39 +82,63 @@ option.classList.toggle("border-slate-200", !radio.checked);
     });
 }
 
+
 function setTodayAsMinimum() {
     const now = new Date();
-    const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
-.toISOString().split("T")[0];
 
+    // Mengambil tanggal hari ini sesuai zona waktu lokal
+    const today = new Date(
+        now.getTime() - now.getTimezoneOffset() * 60000
+    ).toISOString().split("T")[0];
+
+    // Tanggal sebelumnya tidak boleh dipilih
     bookingDate.min = today;
-    bookingDate.value = (deskSelection && deskSelection.date) || today;
 
+    // Jika tanggal dari pilihan meja sudah lewat,
+    // otomatis gunakan tanggal hari ini
+    const selectedDate = deskSelection?.date;
+
+    bookingDate.value = (
+        selectedDate && selectedDate >= today
+    ) ? selectedDate : today;
+
+    // Pilihan meja
     if (deskSelection) {
-spaceType.value = "individual";
-spaceType.disabled = true;
+        spaceType.value = "individual";
+        spaceType.disabled = true;
 
-if (deskSelection.time) startTime.value = deskSelection.time;
-if (deskSelection.duration) durationInput.value = String(deskSelection.duration);
+        if (deskSelection.time) {
+            startTime.value = deskSelection.time;
+        }
 
-const customerName = document.getElementById("customerName");
-if (deskSelection.name) customerName.value = deskSelection.name;
+        if (deskSelection.duration) {
+            durationInput.value = String(deskSelection.duration);
+        }
 
-if (selectedUnitId !== null) {
-    document.getElementById("selectedDeskNotice").classList.remove("hidden");
-    document.getElementById("selectedDeskSummary").textContent =
-"Meja #" + selectedUnitId +
-(deskSelection.zone ? " • " + deskSelection.zone : "") +
-(deskSelection.date ? " • " + deskSelection.date : "") +
-(deskSelection.time ? " • " + deskSelection.time : "") +
-(deskSelection.duration ? " selama " + deskSelection.duration + " jam" : "");
-}
+        const customerName = document.getElementById("customerName");
 
-if (deskSelection.duration) durationInput.disabled = true;
-if (deskSelection.date) bookingDate.readOnly = true;
-if (deskSelection.time) startTime.readOnly = true;
+        if (deskSelection.name) {
+            customerName.value = deskSelection.name;
+        }
+
+        const selectedInfo = document.getElementById("selectedDeskInfo");
+
+        if (selectedInfo) {
+            selectedInfo.textContent =
+                "Meja #" + deskSelection.id +
+                (deskSelection.date ? " • " + bookingDate.value : "") +
+                (deskSelection.time ? " • " + deskSelection.time : "") +
+                (deskSelection.duration ? " selama " + deskSelection.duration + " jam" : "");
+        }
+
     }
+
+    // Tanggal, jam, dan durasi tetap bisa diedit
+    bookingDate.readOnly = false;
+    startTime.readOnly = false;
+    durationInput.disabled = false;
 }
+
 
 function hasBookingConflict(unitId, date, time, duration, transactions) {
     const requestedStart = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));

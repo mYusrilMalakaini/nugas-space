@@ -50,7 +50,7 @@ const floorLayouts = {
             [[72, 73], [74, 75]]
         ],
         rightWall: [59, 58, 57, 56, 55, 54, 53],
-        lowerWingPairs: [] // Di lantai 2 koridor kiri bawah kosong (area smoking)
+        lowerWingPairs: [] // Lantai 2 tidak memiliki koridor kiri bawah
     }
 };
 // Sumber data reservasi bersama dengan Reservasi.html dan AdminTransaksi.html
@@ -288,14 +288,14 @@ function renderFloorPlan() {
         floor2SmokingBg.classList.remove("hidden");
         floor2ZoneBadges.classList.remove("hidden");
         floor2ZoneBadges.classList.add("flex");
-        lowerLeftWing.style.backgroundColor = "#fff2f0";
-        lowerLeftWing.style.borderRight = "2px dashed rgba(194, 65, 12, 0.7)";
+        lowerLeftWing.classList.add("hidden");
+        lowerLeftWing.classList.remove("flex");
     } else {
         floor2SmokingBg.classList.add("hidden");
         floor2ZoneBadges.classList.add("hidden");
         floor2ZoneBadges.classList.remove("flex");
-        lowerLeftWing.style.backgroundColor = "#ffffff";
-        lowerLeftWing.style.borderRight = "1px solid #cbd5e1";
+        lowerLeftWing.classList.remove("hidden");
+        lowerLeftWing.classList.add("flex");
     }
 
     // Render ke-4 kolom utama + koridor bawah
@@ -338,20 +338,10 @@ function renderFloorPlan() {
     document.getElementById("statUnconfirmed").textContent = unconfCount;
     document.getElementById("statConfirmed").textContent = confCount;
 
-    // Update teks tombol switch lantai di pojok kanan bawah & atas
+    // Update teks tombol switch lantai di pojok kanan bawah
     const targetFloor = currentFloor === 1 ? 2 : 1;
     document.getElementById("switchFloorTitle").textContent = "Lihat Denah Lantai " + targetFloor;
     document.getElementById("switchFloorBtnText").textContent = "Denah Lantai " + targetFloor;
-
-    const topBtn1 = document.getElementById("topBtnFloor1");
-    const topBtn2 = document.getElementById("topBtnFloor2");
-    if (currentFloor === 1) {
-        topBtn1.className = "rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white transition";
-        topBtn2.className = "rounded-lg px-4 py-2 text-xs font-semibold text-slate-600 transition hover:text-slate-900";
-    } else {
-        topBtn2.className = "rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white transition";
-        topBtn1.className = "rounded-lg px-4 py-2 text-xs font-semibold text-slate-600 transition hover:text-slate-900";
-    }
 }
 
 // Fungsi Ganti Lantai
