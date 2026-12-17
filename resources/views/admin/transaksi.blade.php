@@ -32,14 +32,17 @@
                     <p class="font-semibold text-slate-300">Urban Space Admin</p>
                     <p class="mt-1">Laravel Blade Frontend</p>
                 </div>
-                <button
-                    type="button"
-                    id="logoutBtn"
+                <form action="{{ route('logout') }}" method="POST">
+                    @csrf
+                    <button
+                    type="submit"
+                    
                     class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-semibold text-red-400 transition hover:bg-red-500/10 hover:text-red-300"
                 >
                     <i class="fa-solid fa-arrow-right-from-bracket w-4 text-center"></i>
                     <span>Logout Staff</span>
                 </button>
+                </form>
             </div>
         </aside>
 

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use Illuminate\View\View;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class PageController extends Controller
 {
@@ -59,6 +61,7 @@ class PageController extends Controller
             ],
         ];
 
+        // Harga default menjadi fallback sampai tabel spaces memiliki kolom kategori dan harga.
         $spaces = [
             [
                 'title' => 'Individual Desk',
@@ -73,6 +76,32 @@ class PageController extends Controller
                 'image' => 'https://images.unsplash.com/photo-1517502884422-41eaead166d4?auto=format&fit=crop&w=500&q=80',
             ],
         ];
+
+        // Harga kategori diambil dari harga terendah yang tersimpan di database.
+        if (
+            Schema::hasTable('spaces')
+            && Schema::hasColumn('spaces', 'category')
+            && Schema::hasColumn('spaces', 'price')
+        ) {
+            $databasePrices = DB::table('spaces')
+                ->select('category', DB::raw('MIN(price) as minimum_price'))
+                ->groupBy('category')
+                ->pluck('minimum_price', 'category');
+
+            foreach ($spaces as &$space) {
+                $category = $space['title'];
+
+                if ($databasePrices->has($category)) {
+                    $space['price'] = 'IDR ' . number_format(
+                        (float) $databasePrices->get($category),
+                        0,
+                        ',',
+                        '.'
+                    ) . ' / jam';
+                }
+            }
+            unset($space);
+        }
 
         $faqs = [
             [

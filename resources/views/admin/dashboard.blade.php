@@ -75,14 +75,17 @@
 
             <!-- Tombol Logout -->
             <div class="border-t border-slate-100 pt-4">
-                <button
-                    type="button"
-                    id="logoutBtn"
+                <form action="{{ route('logout') }}" method="POST">
+                    @csrf
+                    <button
+                    type="submit"
+                    
                     class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-semibold text-red-600 transition hover:bg-red-50"
                 >
                     <i class="fa-solid fa-arrow-right-from-bracket w-4 text-center"></i>
                     <span>Logout Staff</span>
                 </button>
+                </form>
             </div>
         </aside>
 
@@ -117,7 +120,7 @@
                             AD
                         </div>
                         <div class="hidden text-left sm:block">
-                            <p id="adminEmailDisplay" class="text-xs font-bold text-slate-800">staff@Urban.space</p>
+                            <p id="adminEmailDisplay" class="text-xs font-bold text-slate-800">{{ auth()->user()->email }}</p>
                             <p class="text-[10px] font-semibold text-red-600">Administrator</p>
                         </div>
                     </div>
