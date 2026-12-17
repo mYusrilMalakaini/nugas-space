@@ -11,6 +11,8 @@
             <input
                 type="date"
                 id="filterDate"
+                value="{{ $defaultDate ?? now()->toDateString() }}"
+                min="{{ $defaultDate ?? now()->toDateString() }}"
                 class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:border-red-500 focus:bg-white"
             >
         </div>
@@ -96,7 +98,12 @@
 <!-- Area Kanvas Denah Meja -->
 <section class="floorplan-scroll">
     <div class="map-wrapper">
-        <div id="mapContainer" data-mode="{{ $mode }}" class="relative w-[820px]">
+        <div
+            id="mapContainer"
+            data-mode="{{ $mode }}"
+            data-availability-url="{{ route('fasilitas.availability') }}"
+            class="relative w-[820px]"
+        >
 
             <div id="upperRoomBox" class="relative h-[690px] w-full border border-slate-300 bg-white">
                 <div

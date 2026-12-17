@@ -6,20 +6,30 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('bookings', function (Blueprint $table) {
             $table->id();
+            $table->string('booking_code')->unique();
+            $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('space_id')->constrained('spaces')->cascadeOnDelete();
+            $table->string('customer_name');
+            $table->string('customer_phone');
+            $table->string('customer_email')->nullable();
+            $table->date('booking_date');
+            $table->time('start_time');
+            $table->time('end_time');
+            $table->unsignedInteger('duration');
+            $table->unsignedInteger('total_price');
+            $table->unsignedInteger('points_earned')->default(0);
+            $table->string('payment_method'); // 'cash' / 'noncash'
+            $table->string('payment_provider')->nullable();
+            $table->string('status')->default('pending_payment'); // pending_payment, waiting_verification, verified, cancelled
+            $table->timestamp('verified_at')->nullable();
             $table->timestamps();
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('bookings');
