@@ -11,7 +11,12 @@
         <section id="home" class="relative mx-auto w-[90%] max-w-6xl pb-16 pt-6">
             <div class="grid items-center gap-10 md:grid-cols-2">
                 <div>
-                    <h1 class="text-4xl font-extrabold leading-tight tracking-tight md:text-5xl">
+                    <div class="mb-4 inline-flex items-center gap-2 rounded-full border border-red-100 bg-red-50 px-3.5 py-1.5 text-xs font-semibold text-red-600">
+                        <i class="fa-solid fa-location-dot"></i>
+                        <span>Tersedia di Surabaya &bull; 08.00 - 17.00 WIB</span>
+                    </div>
+
+                    <h1 class="text-4xl font-extrabold leading-tight tracking-tight text-slate-900 md:text-5xl">
                         Ideal Untuk
                         <br>
                         <span class="text-red-600">Mahasiswa.</span>
@@ -20,40 +25,32 @@
                     <p class="mt-5 max-w-md text-sm leading-relaxed text-slate-500">
                         Temukan ketenangan dan kenyamanan belajar dengan fasilitas lengkap untuk dukung tugas kuliahmu.
                     </p>
+
+                    <div class="mt-7 flex flex-wrap items-center gap-3">
+                        <a
+                            href="{{ route('fasilitas') }}"
+                            class="inline-flex items-center justify-center gap-2.5 rounded-lg bg-red-600 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-red-600/20 transition hover:-translate-y-0.5 hover:bg-red-700"
+                        >
+                            <span>Cari Ruangan</span>
+                            <i class="fa-solid fa-arrow-right text-xs"></i>
+                        </a>
+
+                        <a
+                            href="#space"
+                            class="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-700 shadow-xs transition hover:border-slate-300 hover:bg-slate-50"
+                        >
+                            <span>Lihat Tipe Ruang</span>
+                        </a>
+                    </div>
                 </div>
 
-                <div class="h-64 overflow-hidden rounded-xl shadow-xl md:h-80">
+                <div class="h-64 overflow-hidden rounded-2xl shadow-xl md:h-80">
                     <img
                         src="https://images.unsplash.com/photo-1527192491265-7e15c55b1ed2?auto=format&fit=crop&w=700&q=80"
                         alt="Suasana Urban Space"
                         class="h-full w-full object-cover"
                     >
                 </div>
-            </div>
-
-            <!-- SEARCH BAR -->
-            <div class="mt-7 w-full">
-                <div class="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3 shadow-xl sm:flex-row sm:items-center">
-                    <div class="flex flex-1 items-center gap-3 px-2">
-                        <i class="fa-solid fa-magnifying-glass text-red-600"></i>
-                        <input
-                            type="text"
-                            id="searchInput"
-                            placeholder="Cari cabang atau jenis ruangan Urban terdekat..."
-                            class="w-full border-none text-sm outline-none"
-                        >
-                    </div>
-
-                    <a href="{{ route('fasilitas') }}"
-                       class="rounded-md bg-red-600 px-6 py-3 text-center text-sm font-semibold text-white transition hover:bg-red-700">
-                        Cari Ruang
-                    </a>
-                </div>
-
-                <p class="mt-3 text-xs text-slate-400">
-                    <i class="fa-solid fa-location-dot mr-0 px-2 text-red-600"></i>
-                    Tersedia di Surabaya
-                </p>
             </div>
         </section>
 
