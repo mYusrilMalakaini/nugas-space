@@ -8,24 +8,28 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('booking_notifications', function (Blueprint $table) {
-            $table->id();
+        if (!Schema::hasTable('booking_notifications')) {
+            Schema::create('booking_notifications', function (Blueprint $table) {
+                $table->id();
 
-            $table->foreignId('user_id')
-                ->constrained()
-                ->cascadeOnDelete();
+                $table->foreignId('user_id')
+                    ->constrained('users')
+                    ->cascadeOnDelete();
 
-            $table->foreignId('booking_id')
-                ->constrained('bookings')
-                ->cascadeOnDelete();
+                $table->foreignId('booking_id')
+                    ->constrained('bookings')
+                    ->cascadeOnDelete();
 
-            $table->string('title');
-            $table->text('message');
-            $table->boolean('is_read')->default(false);
-            $table->timestamp('read_at')->nullable();
+                $table->string('title');
+                $table->text('message');
+                $table->boolean('is_read')->default(false);
+                $table->timestamp('read_at')->nullable();
 
-            $table->timestamps();
-        });
+                $table->timestamps();
+
+                $table->index(['user_id', 'is_read']);
+            });
+        }
     }
 
     public function down(): void

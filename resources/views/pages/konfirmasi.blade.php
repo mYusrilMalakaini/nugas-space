@@ -270,6 +270,17 @@
     @include('partials.footer', ['marginTop' => 'mt-16'])
 @endsection
 
+
 @push('scripts')
+    <script>
+        window.bookingPageData = {
+            booking: @json($booking),
+            bookings: @json($bookings),
+            notifications: @json($notifications),
+            readAllUrl: @json(route('notifications.readAll')),
+            csrfToken: @json(csrf_token())
+        };
+    </script>
+
     <script src="{{ asset('assets/js/konfirmasi.js') }}"></script>
 @endpush

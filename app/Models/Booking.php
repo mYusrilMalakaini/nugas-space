@@ -18,6 +18,7 @@ class Booking extends Model
         'end_time',
         'duration',
         'total_price',
+        'discount',
         'payment_method',
         'payment_status',
         'booking_status',
@@ -29,8 +30,11 @@ class Booking extends Model
     {
         return [
             'booking_date' => 'date',
+            'duration' => 'integer',
             'total_price' => 'decimal:2',
+            'discount' => 'decimal:2',
             'cashback' => 'decimal:2',
+            'points_used' => 'integer',
         ];
     }
 

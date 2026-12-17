@@ -20,15 +20,12 @@ Route::get('/', [PageController::class, 'beranda'])
 Route::get('/login', [AuthController::class, 'showLogin'])
     ->name('login');
 
-// Login
 Route::post('/login', [AuthController::class, 'login'])
     ->name('login.process');
 
-// Sign Up / Register
 Route::post('/register', [AuthController::class, 'register'])
     ->name('register');
 
-// Logout
 Route::post('/logout', [AuthController::class, 'logout'])
     ->name('logout');
 
@@ -38,13 +35,28 @@ Route::get('/fasilitas', [SpaceController::class, 'fasilitas'])
 Route::get('/reservasi', [BookingController::class, 'reservasi'])
     ->name('reservasi');
 
+
+/*
+|--------------------------------------------------------------------------
+| Customer Authenticated Routes
+|--------------------------------------------------------------------------
+*/
+
 Route::middleware('auth')->group(function () {
 
-Route::get('/konfirmasi', [BookingConfirmationController::class, 'index'])
+    // Halaman konfirmasi dan invoice
+    Route::get('/konfirmasi', [BookingConfirmationController::class, 'index'])
         ->name('konfirmasi');
 
-Route::get('/riwayat-booking', [BookingConfirmationController::class, 'history'])
+    // Riwayat booking
+    Route::get('/riwayat-booking', [BookingConfirmationController::class, 'history'])
         ->name('booking.history');
+
+    // Tandai semua notifikasi sudah dibaca
+    Route::patch(
+        '/konfirmasi/notifications/read-all',
+        [BookingConfirmationController::class, 'readAllNotifications']
+    )->name('notifications.readAll');
 
 });
 
@@ -55,18 +67,21 @@ Route::get('/riwayat-booking', [BookingConfirmationController::class, 'history']
 |--------------------------------------------------------------------------
 */
 
-Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(function () {
+Route::prefix('admin')
+    ->name('admin.')
+    ->middleware(['auth', 'staff'])
+    ->group(function () {
 
-    Route::get('/dashboard', [AdminController::class, 'dashboard'])
-        ->name('dashboard');
+        Route::get('/dashboard', [AdminController::class, 'dashboard'])
+            ->name('dashboard');
 
-    Route::get('/denah', [AdminController::class, 'denah'])
-        ->name('denah');
+        Route::get('/denah', [AdminController::class, 'denah'])
+            ->name('denah');
 
-    Route::get('/transaksi', [AdminController::class, 'transaksi'])
-        ->name('transaksi');
+        Route::get('/transaksi', [AdminController::class, 'transaksi'])
+            ->name('transaksi');
 
-});
+    });
 
 
 /*
