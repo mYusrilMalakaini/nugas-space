@@ -64,14 +64,17 @@
 
             <!-- Tombol Logout -->
             <div class="border-t border-slate-100 pt-4">
-                <button
-                    type="button"
-                    id="logoutBtn"
+                <form action="{{ route('logout') }}" method="POST">
+                    @csrf
+                    <button
+                    type="submit"
+                    
                     class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-semibold text-red-600 transition hover:bg-red-50"
                 >
                     <i class="fa-solid fa-arrow-right-from-bracket w-4 text-center"></i>
                     <span>Logout Staff</span>
                 </button>
+                </form>
             </div>
         </aside>
 
@@ -189,7 +192,7 @@
     <script src="{{ asset('assets/js/fasilitas.js') }}"></script>
     <script>
         (function () {
-            const loggedEmail = sessionStorage.getItem("UrbanEmail");
+            const loggedEmail = @json(auth()->user()->email);
             if (loggedEmail) {
                 const emailEl = document.getElementById("adminEmailDisplay");
                 if (emailEl) emailEl.textContent = loggedEmail;
@@ -206,15 +209,6 @@
             if (closeBtn && sidebar) {
                 closeBtn.addEventListener("click", function () {
                     sidebar.classList.add("-translate-x-full");
-                });
-            }
-
-            const logoutBtn = document.getElementById("logoutBtn");
-            if (logoutBtn) {
-                logoutBtn.addEventListener("click", function () {
-                    sessionStorage.removeItem("UrbanRole");
-                    sessionStorage.removeItem("UrbanEmail");
-                    window.location.href = "/login";
                 });
             }
         })();
