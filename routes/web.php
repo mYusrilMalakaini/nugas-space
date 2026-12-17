@@ -37,7 +37,7 @@ Route::get('/fasilitas', [SpaceController::class, 'index'])
 Route::get('/fasilitas/availability', [SpaceController::class, 'availability'])
     ->name('fasilitas.availability');
 
-// Bagian Ulil & Irfan — Reservasi & Konfirmasi
+// Bagian Yusril & Irfan — Reservasi & Konfirmasi
 Route::get('/reservasi', [BookingController::class, 'reservasi'])
     ->name('reservasi');
 
@@ -72,25 +72,14 @@ Route::middleware('auth')->group(function () {
 |--------------------------------------------------------------------------
 */
 
-<<<<<<< HEAD
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(function () {
     // Bagian Jiwa — Dashboard Inventaris, Denah Admin, & Update Data Ruang
     Route::get('/dashboard', [AdminController::class, 'dashboard'])
         ->name('dashboard');
-=======
-Route::prefix('admin')
-    ->name('admin.')
-    ->middleware(['auth', 'staff'])
-    ->group(function () {
 
-        Route::get('/dashboard', [AdminController::class, 'dashboard'])
-            ->name('dashboard');
->>>>>>> origin/develop
+    Route::get('/denah', [AdminController::class, 'denah'])
+        ->name('denah');
 
-        Route::get('/denah', [AdminController::class, 'denah'])
-            ->name('denah');
-
-<<<<<<< HEAD
     Route::put('/spaces/{space}', [AdminController::class, 'updateSpace'])
         ->name('spaces.update');
 
@@ -100,16 +89,10 @@ Route::prefix('admin')
     Route::post('/spaces/set-all-available', [AdminController::class, 'setAllAvailable'])
         ->name('spaces.allAvailable');
 
-    // Bagian Ulil — Manajemen Transaksi
+    // Bagian Yusril — Manajemen Transaksi
     Route::get('/transaksi', [AdminController::class, 'transaksi'])
         ->name('transaksi');
 });
-=======
-        Route::get('/transaksi', [AdminController::class, 'transaksi'])
-            ->name('transaksi');
-
-    });
->>>>>>> origin/develop
 
 /*
 |--------------------------------------------------------------------------
