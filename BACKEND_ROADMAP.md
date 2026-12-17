@@ -14,11 +14,11 @@ Kerangka file kosong (*skeleton*) backend sudah disiapkan di dalam repositori de
   * `Booking.php` — Data transaksi reservasi dan status pembayaran
   * `BookingNotification.php` — Data riwayat notifikasi pemesanan & verifikasi
 * **Controllers (`app/Http/Controllers/`):**
-  * `AdminController.php` — Dashboard Inventaris (Jiwa) & Manajemen Transaksi (Ulil)
+  * `AdminController.php` — Dashboard Inventaris (Jiwa) & Manajemen Transaksi (Yusril)
   * `AuthController.php` — Login, Sign Up, dan Logout (Edmund)
   * `PageController.php` — Halaman Utama / Beranda (Edmund)
   * `SpaceController.php` — Halaman Fasilitas & Cek Ketersediaan Denah (Jiwa)
-  * `BookingController.php` — Proses Reservasi (Ulil) & Halaman Invoice/Riwayat (Irfan)
+  * `BookingController.php` — Proses Reservasi (Yusril) & Halaman Invoice/Riwayat (Irfan)
 * **Middleware (`app/Http/Middleware/`):**
   * `EnsureUserIsStaff.php` — Penjaga akses halaman `/admin/*` khusus role Staff (Edmund)
 * **Migrations (`database/migrations/`):**
@@ -35,7 +35,7 @@ Kerangka file kosong (*skeleton*) backend sudah disiapkan di dalam repositori de
 
 ## 2. Kesepakatan Struktur Database & Nilai Status (Wajib Seragam!)
 
-Agar fitur yang dikerjakan Ulil, Jiwa, Edmund, dan Irfan langsung saling terhubung tanpa beda nama kolom, seluruh anggota wajib mengacu pada struktur tabel dan ejaan nilai status berikut.
+Agar fitur yang dikerjakan Yusril, Jiwa, Edmund, dan Irfan langsung saling terhubung tanpa beda nama kolom, seluruh anggota wajib mengacu pada struktur tabel dan ejaan nilai status berikut.
 
 ### A. Rincian Kolom 4 Tabel Utama
 
@@ -155,13 +155,13 @@ Sebelum keempat anggota bekerja paralel di branch masing-masing, selesaikan daft
 | `PUT` | `/admin/spaces/{space}` | `admin.spaces.update` | **Jiwa** | Menyimpan edit nama, harga, fasilitas, & status unit dari modal |
 | `PATCH` | `/admin/spaces/{space}/status` | `admin.spaces.status` | **Jiwa** | Mengubah status ketersediaan unit langsung dari tabel dashboard |
 | `POST` | `/admin/spaces/set-all-available` | `admin.spaces.allAvailable` | **Jiwa** | Mengembalikan status seluruh 88 unit menjadi `available` |
-| `GET` | `/reservasi` | `reservasi` | **Ulil** | Menampilkan form pemesanan & ringkasan biaya |
-| `POST` | `/reservasi` | `reservasi.store` | **Ulil** | Memvalidasi jadwal, mencegah *double-booking*, & menyimpan transaksi |
-| `PATCH` | `/reservasi/{booking:booking_code}/pay` | `reservasi.pay` | **Ulil** | Mengubah status pembayaran non-cash menjadi `waiting_verification` |
-| `GET` | `/admin/transaksi` | `admin.transaksi` | **Ulil** | Menampilkan rekap pendapatan, monitoring unit, & daftar transaksi |
-| `PATCH` | `/admin/transaksi/{booking}/verify` | `admin.transaksi.verify` | **Ulil** | Memverifikasi pembayaran (anti-bentrok), menambah poin, & buat notifikasi |
-| `PATCH` | `/admin/transaksi/{booking}/cancel` | `admin.transaksi.cancel` | **Ulil** | Membatalkan transaksi agar unit kembali tersedia di denah |
-| `GET` | `/admin/transaksi/export` | `admin.transaksi.export` | **Ulil** | Mengunduh laporan seluruh transaksi dalam format `.csv` |
+| `GET` | `/reservasi` | `reservasi` | **Yusril** | Menampilkan form pemesanan & ringkasan biaya |
+| `POST` | `/reservasi` | `reservasi.store` | **Yusril** | Memvalidasi jadwal, mencegah *double-booking*, & menyimpan transaksi |
+| `PATCH` | `/reservasi/{booking:booking_code}/pay` | `reservasi.pay` | **Yusril** | Mengubah status pembayaran non-cash menjadi `waiting_verification` |
+| `GET` | `/admin/transaksi` | `admin.transaksi` | **Yusril** | Menampilkan rekap pendapatan, monitoring unit, & daftar transaksi |
+| `PATCH` | `/admin/transaksi/{booking}/verify` | `admin.transaksi.verify` | **Yusril** | Memverifikasi pembayaran (anti-bentrok), menambah poin, & buat notifikasi |
+| `PATCH` | `/admin/transaksi/{booking}/cancel` | `admin.transaksi.cancel` | **Yusril** | Membatalkan transaksi agar unit kembali tersedia di denah |
+| `GET` | `/admin/transaksi/export` | `admin.transaksi.export` | **Yusril** | Mengunduh laporan seluruh transaksi dalam format `.csv` |
 | `GET` | `/konfirmasi` | `konfirmasi` | **Irfan** | Menampilkan Invoice aktif, tab Riwayat Booking, & tab Notifikasi |
 | `PATCH` | `/konfirmasi/notifications/read-all` | `notifications.readAll` | **Irfan** | Menandai seluruh notifikasi milik user menjadi sudah dibaca |
 
@@ -171,7 +171,7 @@ Sebelum keempat anggota bekerja paralel di branch masing-masing, selesaikan daft
 
 ---
 
-### 👤 1. Muhammad Yusril Malakaini (Ulil)
+### 👤 1. Muhammad Yusril Malakaini
 **Modul Fitur:** **Manajemen Transaksi Admin (`/admin/transaksi`) & Alur Transaksi Reservasi (`/reservasi`)**
 
 * **File yang Dikerjakan:**
@@ -286,15 +286,15 @@ Sebelum keempat anggota bekerja paralel di branch masing-masing, selesaikan daft
    * Atur `.env` menggunakan koneksi `mysql` dengan nama database `db_urban_space`.
    * Jalankan `composer install`, `npm.cmd install`, `php artisan migrate:fresh --seed`, dan `npm.cmd run build`.
 2. **Gunakan Branch Terpisah Sesuai Nama & Modul:**
-   * Ulil: `fitur-transaksi-ulil`
+   * Yusril: `fitur-transaksi-yusril`
    * Jiwa: `fitur-katalog-admin-jiwa`
    * Edmund: `fitur-auth-beranda-edmund`
    * Irfan: `fitur-invoice-irfan`
 3. **Cara Menghindari Konflik File Bersama:**
-   * Pada **`AdminController.php`**: Jiwa mengerjakan method di bagian atas file, Ulil mengerjakan method di bagian bawah file.
-   * Pada **`BookingController.php`**: Ulil mengerjakan method reservasi di bagian atas file, Irfan mengerjakan method konfirmasi/invoice/notifikasi di bagian bawah file.
+   * Pada **`AdminController.php`**: Jiwa mengerjakan method di bagian atas file, Yusril mengerjakan method di bagian bawah file.
+   * Pada **`BookingController.php`**: Yusril mengerjakan method reservasi di bagian atas file, Irfan mengerjakan method konfirmasi/invoice/notifikasi di bagian bawah file.
    * Pada **`routes/web.php`**: Tambahkan route baru sesuai blok komentar modul masing-masing tanpa menghapus route milik anggota lain.
 4. **Urutan Merge Pull Request yang Paling Aman:**
    1. Merge modul **Jiwa** (`SpaceSeeder` + Denah + Admin Dashboard) & **Edmund** (`UserSeeder` + Auth + Middleware) terlebih dahulu.
-   2. Merge modul **Ulil** (Reservasi + Verifikasi Admin Transaksi).
+   2. Merge modul **Yusril** (Reservasi + Verifikasi Admin Transaksi).
    3. Merge modul **Irfan** (Invoice + Riwayat + Notifikasi) untuk pengujian alur penuh dari awal hingga akhir.

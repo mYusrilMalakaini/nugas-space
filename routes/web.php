@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BookingConfirmationController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookingController;
@@ -40,8 +41,30 @@ Route::get('/fasilitas/availability', [SpaceController::class, 'availability'])
 Route::get('/reservasi', [BookingController::class, 'reservasi'])
     ->name('reservasi');
 
-Route::get('/konfirmasi', [BookingController::class, 'konfirmasi'])
-    ->name('konfirmasi');
+
+/*
+|--------------------------------------------------------------------------
+| Customer Authenticated Routes
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware('auth')->group(function () {
+
+    // Halaman konfirmasi dan invoice
+    Route::get('/konfirmasi', [BookingConfirmationController::class, 'index'])
+        ->name('konfirmasi');
+
+    // Riwayat booking
+    Route::get('/riwayat-booking', [BookingConfirmationController::class, 'history'])
+        ->name('booking.history');
+
+    // Tandai semua notifikasi sudah dibaca
+    Route::patch(
+        '/konfirmasi/notifications/read-all',
+        [BookingConfirmationController::class, 'readAllNotifications']
+    )->name('notifications.readAll');
+
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -49,14 +72,25 @@ Route::get('/konfirmasi', [BookingController::class, 'konfirmasi'])
 |--------------------------------------------------------------------------
 */
 
+<<<<<<< HEAD
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(function () {
     // Bagian Jiwa — Dashboard Inventaris, Denah Admin, & Update Data Ruang
     Route::get('/dashboard', [AdminController::class, 'dashboard'])
         ->name('dashboard');
+=======
+Route::prefix('admin')
+    ->name('admin.')
+    ->middleware(['auth', 'staff'])
+    ->group(function () {
 
-    Route::get('/denah', [AdminController::class, 'denah'])
-        ->name('denah');
+        Route::get('/dashboard', [AdminController::class, 'dashboard'])
+            ->name('dashboard');
+>>>>>>> origin/develop
 
+        Route::get('/denah', [AdminController::class, 'denah'])
+            ->name('denah');
+
+<<<<<<< HEAD
     Route::put('/spaces/{space}', [AdminController::class, 'updateSpace'])
         ->name('spaces.update');
 
@@ -70,6 +104,12 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     Route::get('/transaksi', [AdminController::class, 'transaksi'])
         ->name('transaksi');
 });
+=======
+        Route::get('/transaksi', [AdminController::class, 'transaksi'])
+            ->name('transaksi');
+
+    });
+>>>>>>> origin/develop
 
 /*
 |--------------------------------------------------------------------------
