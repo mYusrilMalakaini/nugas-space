@@ -147,10 +147,27 @@
             }
 
             const roleName = currentRole === "staff" ? "Staff / Admin" : "Customer";
+            const rawPrefix = email.split("@")[0] || "Pengguna";
+            const displayName = rawPrefix
+                .replace(/[._-]+/g, " ")
+                .trim()
+                .replace(/\b\w/g, function(ch) { return ch.toUpperCase(); });
+            const rememberMe = document.getElementById("rememberMe");
 
-            // Simpan sesi sederhana di sessionStorage untuk ditampilkan di Dashboard Admin
+            // Simpan sesi login untuk ditampilkan pada navbar utama dan dashboard admin
             sessionStorage.setItem("UrbanRole", currentRole);
             sessionStorage.setItem("UrbanEmail", email);
+            sessionStorage.setItem("UrbanUsername", displayName);
+
+            if (rememberMe && rememberMe.checked) {
+                localStorage.setItem("UrbanRole", currentRole);
+                localStorage.setItem("UrbanEmail", email);
+                localStorage.setItem("UrbanUsername", displayName);
+            } else {
+                localStorage.removeItem("UrbanRole");
+                localStorage.removeItem("UrbanEmail");
+                localStorage.removeItem("UrbanUsername");
+            }
 
             showToast("Login sebagai " + roleName + " berhasil! Mengalihkan...");
 

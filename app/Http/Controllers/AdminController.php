@@ -11,6 +11,11 @@ class AdminController extends Controller
         return view('admin.dashboard');
     }
 
+    public function denah(): View
+    {
+        return view('admin.denah');
+    }
+
     public function transaksi(): View
     {
         return view('admin.transaksi');

@@ -69,8 +69,8 @@
                                 class="w-full rounded-lg border border-slate-300 px-3 py-3 text-sm outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100">
                         </div>
                         <div>
-                            <label for="startTime" class="mb-2 block text-xs font-semibold text-slate-600">Jam mulai</label>
-                            <input id="startTime" type="time" min="08:00" max="22:00" value="09:00" required
+                            <label for="startTime" class="mb-2 block text-xs font-semibold text-slate-600">Jam mulai (08.00 - 17.00)</label>
+                            <input id="startTime" type="time" min="08:00" max="16:00" value="09:00" required
                                 class="w-full rounded-lg border border-slate-300 px-3 py-3 text-sm outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100">
                         </div>
                         <div>
@@ -168,7 +168,7 @@
                 <section class="rounded-2xl bg-slate-900 p-6 text-white">
                     <h3 class="font-bold">Informasi Reservasi</h3>
                     <ul class="mt-4 space-y-3 text-xs leading-relaxed text-slate-300">
-                        <li class="flex gap-3"><i class="fa-regular fa-clock mt-0.5 text-red-400"></i><span>Jam operasional 08.00–23.00 WIB.</span></li>
+                        <li class="flex gap-3"><i class="fa-regular fa-clock mt-0.5 text-red-400"></i><span>Jam operasional 08.00–17.00 WIB.</span></li>
                         <li class="flex gap-3"><i class="fa-solid fa-calendar-check mt-0.5 text-red-400"></i><span>Pastikan tanggal dan jam reservasi sudah sesuai.</span></li>
                         <li class="flex gap-3"><i class="fa-solid fa-wallet mt-0.5 text-red-400"></i><span>Pembayaran cash dilakukan langsung di lokasi.</span></li>
                     </ul>

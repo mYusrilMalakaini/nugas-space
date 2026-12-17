@@ -25,6 +25,7 @@ Route::get('/konfirmasi', [BookingController::class, 'konfirmasi'])->name('konfi
 */
 Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
+    Route::get('/denah', [AdminController::class, 'denah'])->name('denah');
     Route::get('/transaksi', [AdminController::class, 'transaksi'])->name('transaksi');
 });
 

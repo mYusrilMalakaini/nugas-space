@@ -257,7 +257,7 @@
                 <div class="mt-6 flex items-center justify-between border-t border-slate-100 pt-5">
                     <div>
                         <h3 class="text-sm font-bold">Surabaya Center</h3>
-                        <p class="mt-1 text-xs text-slate-500">Buka 08.00 - 23.00 WIB</p>
+                        <p class="mt-1 text-xs text-slate-500">Buka 08.00 - 17.00 WIB</p>
                     </div>
 
                     <a
