@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Login - Urban Space')
@@ -72,9 +71,33 @@
                 <!-- LOGIN FORM -->
                 <form
                     id="loginForm"
+                    action="{{ route('login.process') }}"
+                    method="POST"
                     class="{{ old('form_type') === 'register' ? 'hidden' : '' }}"
                 >
                     @csrf
+                    <input type="hidden" name="role" id="loginRole" value="{{ old('role', 'customer') }}">
+                    <input type="hidden" name="form_type" value="login">
+
+                    @if (session('success'))
+                        <div class="mb-4 rounded-lg bg-green-50 p-3 text-xs text-green-700">
+                            {{ session('success') }}
+                        </div>
+                    @endif
+
+                    @if (session('error'))
+                        <div class="mb-4 rounded-lg bg-red-50 p-3 text-xs text-red-600">
+                            {{ session('error') }}
+                        </div>
+                    @endif
+
+                    @if ($errors->any() && old('form_type') !== 'register')
+                        <div class="mb-4 rounded-lg bg-red-50 p-3 text-xs text-red-600">
+                            @foreach ($errors->all() as $error)
+                                <p>{{ $error }}</p>
+                            @endforeach
+                        </div>
+                    @endif
 
                     <!-- Email -->
                     <div class="mb-5">
@@ -88,6 +111,8 @@
                             <input
                                 type="email"
                                 id="emailInput"
+                                name="email"
+                                value="{{ old('email') }}"
                                 placeholder="john@doe.com"
                                 required
                                 autocomplete="email"
@@ -108,6 +133,7 @@
                             <input
                                 type="password"
                                 id="passwordInput"
+                                name="password"
                                 placeholder="Masukkan password"
                                 required
                                 autocomplete="current-password"
@@ -128,7 +154,7 @@
                     <!-- Remember Me & Forgot Password -->
                     <div class="mb-6 flex items-center justify-between text-xs">
                         <label class="flex cursor-pointer items-center gap-2 text-slate-600">
-                            <input type="checkbox" id="rememberMe" class="accent-red-600">
+                            <input type="checkbox" id="rememberMe" name="remember" value="1" class="accent-red-600">
                             Remember me
                         </label>
 
