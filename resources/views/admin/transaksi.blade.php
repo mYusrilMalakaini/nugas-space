@@ -6,9 +6,12 @@
 @section('content')
     <div class="min-h-screen lg:flex">
         <aside class="bg-slate-950 px-6 py-6 text-white lg:fixed lg:inset-y-0 lg:flex lg:w-64 lg:flex-col">
-            <a href="{{ route('beranda') }}" class="flex flex-col leading-none">
-                <span class="text-2xl font-extrabold">Urban</span>
-                <span class="mt-1 text-[10px] font-bold tracking-[3px] text-red-500">SPACE</span>
+            <a href="{{ route('admin.dashboard') }}" class="inline-flex w-fit items-center rounded-lg bg-white px-3 py-2">
+                <img
+                    src="{{ asset('assets/images/logo-urbanspace.png') }}"
+                    alt="Urban Space"
+                    class="h-6 w-auto object-contain"
+                >
             </a>
 
             <div class="mt-10">
@@ -19,20 +22,27 @@
                 <a href="{{ route('admin.dashboard') }}" class="mt-2 flex items-center gap-3 rounded-lg border border-white/10 px-4 py-3 text-sm font-semibold text-slate-300 transition hover:border-red-500 hover:bg-white/5 hover:text-white">
                     <i class="fa-solid fa-gauge-high w-5"></i>Dashboard Admin
                 </a>
+                <a href="{{ route('admin.denah') }}" class="mt-2 flex items-center gap-3 rounded-lg border border-white/10 px-4 py-3 text-sm font-semibold text-slate-300 transition hover:border-red-500 hover:bg-white/5 hover:text-white">
+                    <i class="fa-regular fa-map w-5"></i>Lihat Katalog / Denah
+                </a>
             </div>
 
-            <div class="mt-auto hidden border-t border-white/10 pt-5 text-xs text-slate-500 lg:block">
-                <p class="font-semibold text-slate-300">Urban Space Admin</p>
-                <p class="mt-1">Laravel Blade Frontend</p>
-            </div>
-
-            <div class="mt-6 flex gap-3 text-sm lg:mt-auto lg:block">
-                <a href="{{ route('beranda') }}" class="text-slate-300 transition hover:text-white">
-                    <i class="fa-solid fa-house mr-2"></i>Beranda
-                </a>
-                <a href="{{ route('reservasi') }}" class="ml-5 text-slate-300 transition hover:text-white lg:ml-0 lg:mt-4 lg:block">
-                    <i class="fa-solid fa-calendar-plus mr-2"></i>Halaman Reservasi
-                </a>
+            <div class="mt-6 border-t border-white/10 pt-5 lg:mt-auto">
+                <div class="mb-4 hidden text-xs text-slate-500 lg:block">
+                    <p class="font-semibold text-slate-300">Urban Space Admin</p>
+                    <p class="mt-1">Laravel Blade Frontend</p>
+                </div>
+                <form action="{{ route('logout') }}" method="POST">
+                    @csrf
+                    <button
+                    type="submit"
+                    
+                    class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-semibold text-red-400 transition hover:bg-red-500/10 hover:text-red-300"
+                >
+                    <i class="fa-solid fa-arrow-right-from-bracket w-4 text-center"></i>
+                    <span>Logout Staff</span>
+                </button>
+                </form>
             </div>
         </aside>
 
@@ -88,8 +98,8 @@
                                 <input id="monitorDate" type="date" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-red-400">
                             </div>
                             <div>
-                                <label for="monitorTime" class="mb-1 block text-[10px] font-semibold text-slate-500">Jam mulai</label>
-                                <input id="monitorTime" type="time" value="09:00" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-red-400">
+                                <label for="monitorTime" class="mb-1 block text-[10px] font-semibold text-slate-500">Jam mulai (08.00 - 17.00)</label>
+                                <input id="monitorTime" type="time" min="08:00" max="16:00" value="09:00" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-red-400">
                             </div>
                             <div class="col-span-2 sm:col-span-1">
                                 <label for="monitorDuration" class="mb-1 block text-[10px] font-semibold text-slate-500">Durasi cek</label>

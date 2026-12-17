@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'NUGAS Space - Ideal Untuk Mahasiswa')</title>
+    <title>@yield('title', 'Urban Space - Ideal Untuk Mahasiswa')</title>
+    <link rel="icon" type="image/png" href="{{ asset('assets/images/logo-urbanspace.png') }}">
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">

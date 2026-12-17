@@ -1,183 +1,277 @@
+
 // Mengambil elemen HTML
-        const tabCustomer = document.getElementById("tabCustomer");
-        const tabStaff = document.getElementById("tabStaff");
+const tabCustomer = document.getElementById("tabCustomer");
+const tabStaff = document.getElementById("tabStaff");
 
-        const emailInput = document.getElementById("emailInput");
-        const passwordInput = document.getElementById("passwordInput");
+const emailInput = document.getElementById("emailInput");
+const passwordInput = document.getElementById("passwordInput");
 
-        const loginTitle = document.getElementById("loginTitle");
-        const loginSubtitle = document.getElementById("loginSubtitle");
+const loginTitle = document.getElementById("loginTitle");
+const loginSubtitle = document.getElementById("loginSubtitle");
 
-        const togglePasswordBtn = document.getElementById("togglePasswordBtn");
-        const eyeIcon = document.getElementById("eyeIcon");
+const togglePasswordBtn = document.getElementById("togglePasswordBtn");
+const eyeIcon = document.getElementById("eyeIcon");
 
-        const loginForm = document.getElementById("loginForm");
-        const toast = document.getElementById("toast");
+const loginForm = document.getElementById("loginForm");
+const toast = document.getElementById("toast");
 
-        let currentRole = "customer";
-        let toastTimer;
+// Elemen Sign Up
+const registerForm = document.getElementById("registerForm");
+const signUpButton = document.getElementById("signUp");
+const backToLoginButton = document.getElementById("backToLogin");
 
-        // Mengganti tampilan tab
-        function switchTab(role) {
+// Hidden input untuk role Laravel
+const loginRoleInput = document.getElementById("loginRole");
 
-            currentRole = role;
+let currentRole = loginRoleInput
+    ? loginRoleInput.value || "customer"
+    : "customer";
 
-            if (role === "staff") {
+let toastTimer;
 
-                tabStaff.classList.add(
-                    "border-red-600",
-                    "bg-white",
-                    "text-slate-900"
-                );
+// Mengganti tampilan tab
+function switchTab(role) {
 
-                tabStaff.classList.remove(
-                    "border-transparent",
-                    "text-slate-500"
-                );
+    currentRole = role;
 
-                tabCustomer.classList.remove(
-                    "border-red-600",
-                    "bg-white",
-                    "text-slate-900"
-                );
+    // Sinkronisasi role dengan form Laravel
+    if (loginRoleInput) {
+        loginRoleInput.value = role;
+    }
 
-                tabCustomer.classList.add(
-                    "border-transparent",
-                    "text-slate-500"
-                );
+    if (role === "staff") {
 
-                emailInput.placeholder = "staff@Urban.space";
+        tabStaff.classList.add(
+            "border-red-600",
+            "bg-white",
+            "text-slate-900"
+        );
 
-                loginTitle.textContent = "Staff Portal";
-                loginSubtitle.textContent = "Masuk dengan kredensial staf Urban";
+        tabStaff.classList.remove(
+            "border-transparent",
+            "text-slate-500"
+        );
 
-            } else {
+        tabCustomer.classList.remove(
+            "border-red-600",
+            "bg-white",
+            "text-slate-900"
+        );
 
-                tabCustomer.classList.add(
-                    "border-red-600",
-                    "bg-white",
-                    "text-slate-900"
-                );
+        tabCustomer.classList.add(
+            "border-transparent",
+            "text-slate-500"
+        );
 
-                tabCustomer.classList.remove(
-                    "border-transparent",
-                    "text-slate-500"
-                );
+        emailInput.placeholder = "staff@Urban.space";
 
-                tabStaff.classList.remove(
-                    "border-red-600",
-                    "bg-white",
-                    "text-slate-900"
-                );
+        loginTitle.textContent = "Staff Portal";
+        loginSubtitle.textContent = "Masuk dengan kredensial staf Urban";
 
-                tabStaff.classList.add(
-                    "border-transparent",
-                    "text-slate-500"
-                );
+    } else {
 
-                emailInput.placeholder = "john@doe.com";
+        tabCustomer.classList.add(
+            "border-red-600",
+            "bg-white",
+            "text-slate-900"
+        );
 
-                loginTitle.textContent = "Login to your account";
-                loginSubtitle.textContent = "Enter your credentials below";
+        tabCustomer.classList.remove(
+            "border-transparent",
+            "text-slate-500"
+        );
 
-            }
+        tabStaff.classList.remove(
+            "border-red-600",
+            "bg-white",
+            "text-slate-900"
+        );
+
+        tabStaff.classList.add(
+            "border-transparent",
+            "text-slate-500"
+        );
+
+        emailInput.placeholder = "john@doe.com";
+
+        loginTitle.textContent = "Login to your account";
+        loginSubtitle.textContent = "Enter your credentials below";
+
+    }
+
+}
+
+// Event untuk mengganti tab
+if (tabCustomer) {
+    tabCustomer.addEventListener("click", function() {
+        switchTab("customer");
+    });
+}
+
+if (tabStaff) {
+    tabStaff.addEventListener("click", function() {
+        switchTab("staff");
+    });
+}
+
+// Toggle password Login
+if (togglePasswordBtn && passwordInput && eyeIcon) {
+
+    togglePasswordBtn.addEventListener("click", function() {
+
+        if (passwordInput.type === "password") {
+
+            passwordInput.type = "text";
+
+            eyeIcon.classList.remove("fa-eye");
+            eyeIcon.classList.add("fa-eye-slash");
+
+        } else {
+
+            passwordInput.type = "password";
+
+            eyeIcon.classList.remove("fa-eye-slash");
+            eyeIcon.classList.add("fa-eye");
 
         }
 
-        // Event untuk mengganti tab
-        tabCustomer.addEventListener("click", function() {
-            switchTab("customer");
-        });
+    });
 
-        tabStaff.addEventListener("click", function() {
-            switchTab("staff");
-        });
+}
 
-        // Toggle password
-        togglePasswordBtn.addEventListener("click", function() {
+// Menampilkan toast
+function showToast(message) {
 
-            if (passwordInput.type === "password") {
+    if (!toast) return;
 
-                passwordInput.type = "text";
+    clearTimeout(toastTimer);
 
-                eyeIcon.classList.remove("fa-eye");
-                eyeIcon.classList.add("fa-eye-slash");
+    toast.textContent = message;
 
-            } else {
+    toast.classList.remove("hidden");
+    toast.classList.add("block");
 
-                passwordInput.type = "password";
+    toastTimer = setTimeout(function() {
 
-                eyeIcon.classList.remove("fa-eye-slash");
-                eyeIcon.classList.add("fa-eye");
+        toast.classList.add("hidden");
+        toast.classList.remove("block");
 
-            }
+    }, 2500);
 
-        });
+}
 
-        // Menampilkan toast
-        function showToast(message) {
+// Login form
+// Form dikirim langsung ke Laravel.
+// Tidak menggunakan simulasi sessionStorage/localStorage.
 
-            clearTimeout(toastTimer);
+// Forgot Password
+const forgotPassword = document.getElementById("forgotPassword");
 
-            toast.textContent = message;
+if (forgotPassword) {
 
-            toast.classList.remove("hidden");
-            toast.classList.add("block");
+    forgotPassword.addEventListener("click", function(event) {
 
-            toastTimer = setTimeout(function() {
+        event.preventDefault();
 
-                toast.classList.add("hidden");
-                toast.classList.remove("block");
+        showToast("Fitur reset kata sandi belum tersedia.");
 
-            }, 2500);
+    });
 
+}
+
+// Sign Up
+if (signUpButton && loginForm && registerForm) {
+
+    signUpButton.addEventListener("click", function(event) {
+
+        event.preventDefault();
+
+        loginForm.classList.add("hidden");
+        registerForm.classList.remove("hidden");
+
+        // Sembunyikan pilihan Staff saat pendaftaran
+        if (tabStaff) {
+            tabStaff.classList.add("hidden");
         }
 
-        // Login form
-        loginForm.addEventListener("submit", function(event) {
+        if (tabCustomer) {
+            tabCustomer.classList.add("hidden");
+        }
 
-            event.preventDefault();
+        loginTitle.textContent = "Create an Account";
+        loginSubtitle.textContent = "Daftar akun Customer Urban Space";
 
-            const email = emailInput.value.trim();
-            const password = passwordInput.value;
+    });
 
-            if (email === "" || password === "") {
-                showToast("Email dan password wajib diisi!");
-                return;
-            }
+}
 
-            const roleName = currentRole === "staff" ? "Staff / Admin" : "Customer";
+// Kembali ke Login
+if (backToLoginButton && loginForm && registerForm) {
 
-            // Simpan sesi sederhana di sessionStorage untuk ditampilkan di Dashboard Admin
-            sessionStorage.setItem("UrbanRole", currentRole);
-            sessionStorage.setItem("UrbanEmail", email);
+    backToLoginButton.addEventListener("click", function(event) {
 
-            showToast("Login sebagai " + roleName + " berhasil! Mengalihkan...");
+        event.preventDefault();
 
-            setTimeout(function() {
-                if (currentRole === "staff") {
-                    window.location.href = "/admin/dashboard";
-                } else {
-                    window.location.href = "/";
-                }
-            }, 1000);
+        registerForm.classList.add("hidden");
+        loginForm.classList.remove("hidden");
 
-        });
+        // Tampilkan kembali pilihan Customer dan Staff
+        if (tabStaff) {
+            tabStaff.classList.remove("hidden");
+        }
 
-        // Forgot Password
-        document.getElementById("forgotPassword").addEventListener("click", function(event) {
+        if (tabCustomer) {
+            tabCustomer.classList.remove("hidden");
+        }
 
-            event.preventDefault();
+        // Kembalikan judul sesuai tab yang aktif
+        switchTab(currentRole);
 
-            showToast("Fitur reset kata sandi belum tersedia.");
+    });
 
-        });
+}
 
-        // Sign Up
-        document.getElementById("signUp").addEventListener("click", function(event) {
+// Mempertahankan halaman Sign Up jika validasi Laravel gagal
+if (registerForm && !registerForm.classList.contains("hidden")) {
 
-            event.preventDefault();
+    if (loginForm) {
+        loginForm.classList.add("hidden");
+    }
 
-            showToast("Halaman pendaftaran belum tersedia.");
+    if (tabStaff) {
+        tabStaff.classList.add("hidden");
+    }
 
-        });
+    if (tabCustomer) {
+        tabCustomer.classList.add("hidden");
+    }
+
+    loginTitle.textContent = "Create an Account";
+    loginSubtitle.textContent = "Daftar akun Customer Urban Space";
+
+}
+
+// Toggle Password Sign Up
+document.querySelectorAll(".toggle-password").forEach(function(button) {
+
+    button.addEventListener("click", function() {
+
+        const targetId = button.dataset.target;
+        const input = document.getElementById(targetId);
+        const icon = button.querySelector("i");
+
+        if (!input || !icon) return;
+
+        const isPassword = input.type === "password";
+
+        input.type = isPassword ? "text" : "password";
+
+        icon.classList.toggle("fa-eye", !isPassword);
+        icon.classList.toggle("fa-eye-slash", isPassword);
+
+    });
+
+});
+
+// Mengatur tampilan tab sesuai role sebelumnya
+switchTab(currentRole);

@@ -10,6 +10,8 @@ function loadStoredBookingsForInvoice() {
       const duration = Number(tx.duration || 1);
       const total = Number(tx.total || 0);
       const rate = duration > 0 ? Math.round(total / duration) : total;
+      const rawUnitId = String(tx.unitId || '').toUpperCase();
+      const isMeetingUnit = rawUnitId.startsWith('MR-');
       const deskNum = Number(tx.unitId);
 
       return {
@@ -20,11 +22,13 @@ function loadStoredBookingsForInvoice() {
         custOrg: tx.organization || '-',
         custContact: [tx.phone, tx.email].filter(Boolean).join(' • ') || '-',
         email: tx.email || '',
-        deskName: !Number.isNaN(deskNum) ? ('Meja #' + deskNum) : (tx.space || '-'),
+        deskName: isMeetingUnit ? ('Meeting Room ' + rawUnitId.replace('MR-', '')) : (!Number.isNaN(deskNum) ? ('Meja #' + deskNum) : (tx.space || '-')),
         deskType: tx.space || '-',
-        zone: tx.zone || (!Number.isNaN(deskNum)
-          ? (deskNum <= 52 ? 'Lantai 1 • Non-Smoking Indoor' : (deskNum >= 76 ? 'Lantai 2 • Smoking Indoor' : 'Lantai 2 • Non-Smoking Indoor'))
-          : '-'),
+        zone: tx.zone || (isMeetingUnit
+          ? 'Lantai 1 • Meeting Room'
+          : (!Number.isNaN(deskNum)
+            ? (deskNum <= 39 ? 'Lantai 1 • Non-Smoking Indoor' : (deskNum >= 63 ? 'Lantai 2 • Smoking Indoor' : 'Lantai 2 • Non-Smoking Indoor'))
+            : '-')),
         schedule: tx.date && tx.time ? (tx.date + ' \u2022 ' + tx.time + ' WIB (' + duration + ' Jam)') : '-',
         rate: rate,
         duration: duration,

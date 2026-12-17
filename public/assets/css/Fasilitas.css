@@ -42,6 +42,10 @@
         .desk-confirmed {
             background-color: #8b0000; 
         }
+        .desk-maintenance {
+            background-color: #64748b;
+            opacity: 0.85;
+        }
         /* Indikator sandaran kursi abu-abu */
         .chair-pill-v {
             width: 9px;
@@ -63,4 +67,30 @@
         .rot-right {
             display: inline-block;
             transform: rotate(90deg);
+        }
+        /* Sekat Meeting Room Lantai 1 (garis titik-titik hitam) */
+        .meeting-room-col {
+            display: flex;
+            flex-direction: column;
+            width: 176px;
+            height: 626px;
+            margin-top: -24px;
+            margin-right: -24px;
+        }
+        .meeting-room-box {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            border-left: 3px dotted #0f172a;
+            border-bottom: 3px dotted #0f172a;
+        }
+        .meeting-room-label {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            color: #475569;
+            text-transform: uppercase;
         }

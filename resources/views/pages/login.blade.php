@@ -48,33 +48,71 @@
 
             <!-- Card Body -->
             <div class="px-7 pb-8 pt-7">
+
+                <!-- Logo & Title -->
                 <div class="mb-7 text-center">
-                    <div class="mb-3 inline-flex items-center gap-1">
-                        <span class="text-3xl font-extrabold tracking-tight text-slate-900">Urban</span>
-                        <span class="mt-3 text-xs font-bold uppercase tracking-widest text-red-600">space</span>
+                    <div class="mb-3 flex justify-center">
+                        <img
+                            src="{{ asset('assets/images/logo-urbanspace.png') }}"
+                            alt="Urban Space"
+                            class="h-8 w-auto object-contain"
+                        >
                     </div>
 
                     <h1 id="loginTitle" class="text-lg font-bold text-slate-800">
                         Login to your account
                     </h1>
+
                     <p id="loginSubtitle" class="mt-1 text-xs text-slate-400">
                         Enter your credentials below
                     </p>
                 </div>
 
-                <!-- Login Form -->
-                <form id="loginForm">
+                <!-- LOGIN FORM -->
+                <form
+                    id="loginForm"
+                    action="{{ route('login.process') }}"
+                    method="POST"
+                    class="{{ old('form_type') === 'register' ? 'hidden' : '' }}"
+                >
                     @csrf
+                    <input type="hidden" name="role" id="loginRole" value="{{ old('role', 'customer') }}">
+                    <input type="hidden" name="form_type" value="login">
+
+                    @if (session('success'))
+                        <div class="mb-4 rounded-lg bg-green-50 p-3 text-xs text-green-700">
+                            {{ session('success') }}
+                        </div>
+                    @endif
+
+                    @if (session('error'))
+                        <div class="mb-4 rounded-lg bg-red-50 p-3 text-xs text-red-600">
+                            {{ session('error') }}
+                        </div>
+                    @endif
+
+                    @if ($errors->any() && old('form_type') !== 'register')
+                        <div class="mb-4 rounded-lg bg-red-50 p-3 text-xs text-red-600">
+                            @foreach ($errors->all() as $error)
+                                <p>{{ $error }}</p>
+                            @endforeach
+                        </div>
+                    @endif
+
                     <!-- Email -->
                     <div class="mb-5">
                         <label for="emailInput" class="mb-2 block text-xs font-semibold text-slate-600">
                             Email
                         </label>
+
                         <div class="flex items-center rounded-lg border border-slate-300 transition focus-within:border-red-500 focus-within:ring-2 focus-within:ring-red-100">
                             <i class="fa-regular fa-envelope ml-3 text-sm text-slate-400"></i>
+
                             <input
                                 type="email"
                                 id="emailInput"
+                                name="email"
+                                value="{{ old('email') }}"
                                 placeholder="john@doe.com"
                                 required
                                 autocomplete="email"
@@ -88,16 +126,20 @@
                         <label for="passwordInput" class="mb-2 block text-xs font-semibold text-slate-600">
                             Password
                         </label>
+
                         <div class="flex items-center rounded-lg border border-slate-300 transition focus-within:border-red-500 focus-within:ring-2 focus-within:ring-red-100">
                             <i class="fa-solid fa-lock ml-3 text-sm text-slate-400"></i>
+
                             <input
                                 type="password"
                                 id="passwordInput"
+                                name="password"
                                 placeholder="Masukkan password"
                                 required
                                 autocomplete="current-password"
                                 class="w-full rounded-lg bg-transparent px-3 py-3 text-sm text-slate-800 outline-none placeholder:text-slate-400"
                             >
+
                             <button
                                 type="button"
                                 id="togglePasswordBtn"
@@ -112,7 +154,7 @@
                     <!-- Remember Me & Forgot Password -->
                     <div class="mb-6 flex items-center justify-between text-xs">
                         <label class="flex cursor-pointer items-center gap-2 text-slate-600">
-                            <input type="checkbox" id="rememberMe" class="accent-red-600">
+                            <input type="checkbox" id="rememberMe" name="remember" value="1" class="accent-red-600">
                             Remember me
                         </label>
 
@@ -137,19 +179,174 @@
                     <!-- Divider -->
                     <div class="my-5 flex items-center gap-3">
                         <div class="h-px flex-1 bg-slate-200"></div>
-                        <span class="whitespace-nowrap text-xs text-slate-400">Don't have an account?</span>
+                        <span class="whitespace-nowrap text-xs text-slate-400">
+                            Don't have an account?
+                        </span>
                         <div class="h-px flex-1 bg-slate-200"></div>
                     </div>
 
-                    <!-- Sign Up -->
-                    <a
-                        href="#"
+                    <!-- Sign Up Button -->
+                    <button
+                        type="button"
                         id="signUp"
                         class="block w-full rounded-lg border border-slate-300 py-2.5 text-center text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
                     >
                         Sign up
-                    </a>
+                    </button>
                 </form>
+
+                <!-- REGISTER FORM -->
+                <form
+                    id="registerForm"
+                    action="{{ route('register') }}"
+                    method="POST"
+                    class="{{ old('form_type') === 'register' ? '' : 'hidden' }}"
+                >
+                    @csrf
+
+                    <!-- Penanda form pendaftaran -->
+                    <input type="hidden" name="form_type" value="register">
+
+                    <!-- Full Name -->
+                    <div class="mb-5">
+                        <label for="registerName" class="mb-2 block text-xs font-semibold text-slate-600">
+                            Full Name
+                        </label>
+
+                        <div class="flex items-center rounded-lg border border-slate-300 transition focus-within:border-red-500 focus-within:ring-2 focus-within:ring-red-100">
+                            <i class="fa-regular fa-user ml-3 text-sm text-slate-400"></i>
+
+                            <input
+                                type="text"
+                                id="registerName"
+                                name="name"
+                                value="{{ old('name') }}"
+                                placeholder="Masukkan nama lengkap"
+                                required
+                                autocomplete="name"
+                                class="w-full rounded-lg bg-transparent px-3 py-3 text-sm text-slate-800 outline-none placeholder:text-slate-400"
+                            >
+                        </div>
+                    </div>
+
+                    <!-- Email -->
+                    <div class="mb-5">
+                        <label for="registerEmail" class="mb-2 block text-xs font-semibold text-slate-600">
+                            Email
+                        </label>
+
+                        <div class="flex items-center rounded-lg border border-slate-300 transition focus-within:border-red-500 focus-within:ring-2 focus-within:ring-red-100">
+                            <i class="fa-regular fa-envelope ml-3 text-sm text-slate-400"></i>
+
+                            <input
+                                type="email"
+                                id="registerEmail"
+                                name="email"
+                                value="{{ old('email') }}"
+                                placeholder="john@doe.com"
+                                required
+                                autocomplete="email"
+                                class="w-full rounded-lg bg-transparent px-3 py-3 text-sm text-slate-800 outline-none placeholder:text-slate-400"
+                            >
+                        </div>
+                    </div>
+
+                    <!-- Password -->
+                    <div class="mb-5">
+                        <label for="registerPassword" class="mb-2 block text-xs font-semibold text-slate-600">
+                            Password
+                        </label>
+
+                        <div class="flex items-center rounded-lg border border-slate-300 transition focus-within:border-red-500 focus-within:ring-2 focus-within:ring-red-100">
+                            <i class="fa-solid fa-lock ml-3 text-sm text-slate-400"></i>
+
+                            <input
+                                type="password"
+                                id="registerPassword"
+                                name="password"
+                                placeholder="Minimal 8 karakter"
+                                minlength="8"
+                                required
+                                autocomplete="new-password"
+                                class="w-full rounded-lg bg-transparent px-3 py-3 text-sm text-slate-800 outline-none placeholder:text-slate-400"
+                            >
+
+                            <button
+                                type="button"
+                                class="toggle-password px-3 text-slate-400 transition hover:text-slate-700"
+                                data-target="registerPassword"
+                                title="Lihat atau sembunyikan password"
+                            >
+                                <i class="fa-regular fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <!-- Confirm Password -->
+                    <div class="mb-5">
+                        <label for="confirmPassword" class="mb-2 block text-xs font-semibold text-slate-600">
+                            Confirm Password
+                        </label>
+
+                        <div class="flex items-center rounded-lg border border-slate-300 transition focus-within:border-red-500 focus-within:ring-2 focus-within:ring-red-100">
+                            <i class="fa-solid fa-lock ml-3 text-sm text-slate-400"></i>
+
+                            <input
+                                type="password"
+                                id="confirmPassword"
+                                name="password_confirmation"
+                                placeholder="Ulangi password"
+                                minlength="8"
+                                required
+                                autocomplete="new-password"
+                                class="w-full rounded-lg bg-transparent px-3 py-3 text-sm text-slate-800 outline-none placeholder:text-slate-400"
+                            >
+
+                            <button
+                                type="button"
+                                class="toggle-password px-3 text-slate-400 transition hover:text-slate-700"
+                                data-target="confirmPassword"
+                                title="Lihat atau sembunyikan password"
+                            >
+                                <i class="fa-regular fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <!-- Validation Errors -->
+                    @if ($errors->any())
+                        <div class="mb-4 rounded-lg bg-red-50 p-3 text-xs text-red-600">
+                            @foreach ($errors->all() as $error)
+                                <p>{{ $error }}</p>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    <!-- Create Account -->
+                    <button
+                        type="submit"
+                        class="w-full rounded-lg bg-red-600 py-3 text-sm font-semibold text-white shadow-md shadow-red-600/20 transition hover:bg-red-700 active:scale-[0.99]"
+                    >
+                        Create Account
+                    </button>
+
+                    <!-- Divider -->
+                    <div class="my-5 flex items-center gap-3">
+                        <div class="h-px flex-1 bg-slate-200"></div>
+                        <span class="whitespace-nowrap text-xs text-slate-400">
+                            Already have an account?
+                        </span>
+                        <div class="h-px flex-1 bg-slate-200"></div>
+                    </div>
+
+                    <!-- Back to Sign In -->
+                    <button
+                        type="button"
+                        id="backToLogin"
+                        class="block w-full rounded-lg border border-slate-300 py-2.5 text-center text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
+                    >
+                        Sign In
+                    </button>
+                </form>
+
             </div>
         </div>
     </main>

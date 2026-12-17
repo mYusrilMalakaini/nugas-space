@@ -12,27 +12,61 @@ use Illuminate\Support\Facades\Route;
 | Customer / Public Routes
 |--------------------------------------------------------------------------
 */
-Route::get('/', [PageController::class, 'beranda'])->name('beranda');
-Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-Route::get('/fasilitas', [SpaceController::class, 'fasilitas'])->name('fasilitas');
-Route::get('/reservasi', [BookingController::class, 'reservasi'])->name('reservasi');
-Route::get('/konfirmasi', [BookingController::class, 'konfirmasi'])->name('konfirmasi');
+
+Route::get('/', [PageController::class, 'beranda'])
+    ->name('beranda');
+
+Route::get('/login', [AuthController::class, 'showLogin'])
+    ->name('login');
+
+// Login
+Route::post('/login', [AuthController::class, 'login'])
+    ->name('login.process');
+
+// Sign Up / Register
+Route::post('/register', [AuthController::class, 'register'])
+    ->name('register');
+
+// Logout
+Route::post('/logout', [AuthController::class, 'logout'])
+    ->name('logout');
+
+Route::get('/fasilitas', [SpaceController::class, 'fasilitas'])
+    ->name('fasilitas');
+
+Route::get('/reservasi', [BookingController::class, 'reservasi'])
+    ->name('reservasi');
+
+Route::get('/konfirmasi', [BookingController::class, 'konfirmasi'])
+    ->name('konfirmasi');
+
 
 /*
 |--------------------------------------------------------------------------
 | Admin / Staff Routes
 |--------------------------------------------------------------------------
 */
-Route::prefix('admin')->name('admin.')->group(function () {
-    Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
-    Route::get('/transaksi', [AdminController::class, 'transaksi'])->name('transaksi');
+
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(function () {
+
+    Route::get('/dashboard', [AdminController::class, 'dashboard'])
+        ->name('dashboard');
+
+    Route::get('/denah', [AdminController::class, 'denah'])
+        ->name('denah');
+
+    Route::get('/transaksi', [AdminController::class, 'transaksi'])
+        ->name('transaksi');
+
 });
+
 
 /*
 |--------------------------------------------------------------------------
 | Redirect Kompatibilitas URL Statis Lama (.html)
 |--------------------------------------------------------------------------
 */
+
 Route::redirect('/index.html', '/');
 Route::redirect('/Beranda.html', '/');
 Route::redirect('/login.html', '/login');
