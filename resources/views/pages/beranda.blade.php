@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Urban Space - Ideal Untuk Mahasiswa')
@@ -62,6 +63,7 @@
                 <h2 class="text-2xl font-bold">
                     Just Brilliant <span class="text-red-600">Workspace</span>
                 </h2>
+
                 <p class="mt-2 text-sm text-slate-500">
                     Dirancang khusus dengan standar kenyamanan dan fokus tertinggi untuk kebutuhan mahasiswa
                 </p>
@@ -75,9 +77,12 @@
                                 {{ $feature['badge'] }}
                             </span>
                         @endif
+
                         <i class="{{ $feature['icon'] }} mb-4 text-2xl text-red-600"></i>
                         <h3 class="font-bold">{{ $feature['title'] }}</h3>
-                        <p class="mt-2 text-xs leading-relaxed text-slate-500">{{ $feature['desc'] }}</p>
+                        <p class="mt-2 text-xs leading-relaxed text-slate-500">
+                            {{ $feature['desc'] }}
+                        </p>
                     </div>
                 @endforeach
             </div>
@@ -97,6 +102,7 @@
                         <i class="fa-solid fa-circle-check mr-2 text-red-500"></i>
                         Good Ambience
                     </h3>
+
                     <p class="mt-2 text-xs leading-relaxed text-slate-400">
                         Pencahayaan optimal dan suasana tenang untuk produktivitas maksimal.
                     </p>
@@ -120,6 +126,7 @@
                 <h2 class="text-2xl font-bold">
                     <span class="text-red-600">Booking</span>
                 </h2>
+
                 <p class="mt-2 text-sm text-slate-500">
                     Pilih tipe area sesuai gaya belajar dan kebutuhan kelompokmu
                 </p>
@@ -137,14 +144,19 @@
                         <div class="flex flex-1 flex-col justify-between p-5">
                             <div>
                                 <h3 class="font-bold">{{ $space['title'] }}</h3>
+
                                 <p class="mt-2 text-xs leading-relaxed text-slate-500">
                                     {{ $space['desc'] }}
                                 </p>
                             </div>
 
                             <div class="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
-                                <span class="text-sm font-bold text-red-600">{{ $space['price'] }}</span>
-                                <a href="{{ route('fasilitas') }}" class="flex h-8 w-8 items-center justify-center rounded bg-red-600 text-white hover:bg-red-700">
+                                <span class="text-sm font-bold text-red-600">
+                                    {{ $space['price'] }}
+                                </span>
+
+                                <a href="{{ route('fasilitas') }}"
+                                   class="flex h-8 w-8 items-center justify-center rounded bg-red-600 text-white hover:bg-red-700">
                                     <i class="fa-solid fa-arrow-right text-xs"></i>
                                 </a>
                             </div>
@@ -154,38 +166,178 @@
             </div>
         </section>
 
-        <!-- TUKAR POIN -->
-        <section id="poin" class="mx-auto mb-16 grid w-[90%] max-w-6xl items-center gap-10 md:grid-cols-2">
-            <div>
-                <h2 class="text-3xl font-extrabold leading-tight">
-                    Urban Makin Hemat dengan <span class="text-red-600">Poin!</span>
+        <!-- URBANSPACE REWARDS -->
+        <section id="poin" class="mx-auto mb-20 w-[90%] max-w-6xl">
+
+            <!-- HEADER -->
+            <div class="mb-8">
+                <span class="inline-flex items-center gap-2 rounded-full bg-red-50 px-4 py-2 text-xs font-bold uppercase tracking-wider text-red-600">
+                    <i class="fa-solid fa-gift"></i>
+                    UrbanSpace Rewards
+                </span>
+
+                <h2 class="mt-5 text-3xl font-extrabold leading-tight md:text-4xl">
+                    Urban Makin Hemat dengan
+                    <span class="text-red-600">Poin!</span>
                 </h2>
-                <p class="mt-4 text-sm leading-relaxed text-slate-500">
-                    Kumpulkan reward poin dari setiap kunjungan dan tukarkan dengan diskon sewa meja berikutnya.
+
+                <p class="mt-3 max-w-2xl text-sm leading-relaxed text-slate-500">
+                    Setiap reservasi memberikan keuntungan.
+                    Kumpulkan poin dan nikmati berbagai reward
+                    menarik dari UrbanSpace.
                 </p>
             </div>
 
-            <div class="space-y-4">
-                <div class="rounded-xl border border-slate-200 border-l-4 border-l-red-600 bg-white p-6 shadow-sm">
-                    <p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">
-                        <i class="fa-solid fa-coins mr-2 text-red-600"></i>
-                        Level 1 - Cashback
-                    </p>
-                    <h3 class="font-bold">Kumpulkan Poin</h3>
-                    <p class="mt-2 text-xs leading-relaxed text-slate-500">
-                        Dapatkan 10% cashback poin secara instan pada setiap pemesanan meja dan ruang kerja.
-                    </p>
+            <!-- REWARDS CONTENT -->
+            <div class="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+
+                <!-- MEMBERSHIP CARD -->
+                <div class="relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl bg-slate-950 p-7 text-white shadow-xl md:p-9">
+
+                    <div class="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-red-600/20 blur-3xl"></div>
+                    <div class="absolute -bottom-20 -left-10 h-52 w-52 rounded-full bg-amber-400/10 blur-3xl"></div>
+
+                    <div class="relative">
+
+                        <!-- CARD HEADER -->
+                        <div class="flex items-center justify-between gap-4">
+                            <div>
+                                <p class="text-xs font-semibold uppercase tracking-[3px] text-slate-400">
+                                    Membership Program
+                                </p>
+
+                                <h3 class="mt-2 text-xl font-extrabold md:text-2xl">
+                                    URBANSPACE
+                                    <span class="text-red-500">REWARDS</span>
+                                </h3>
+                            </div>
+
+                            <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-amber-400/30 bg-amber-400/10 text-amber-400">
+                                <i class="fa-solid fa-crown text-2xl"></i>
+                            </div>
+                        </div>
+
+                        <!-- CARD DESCRIPTION -->
+                        <div class="mt-12">
+                            <p class="text-xs font-semibold uppercase tracking-widest text-slate-400">
+                                Your Reward Benefits
+                            </p>
+
+                            <h2 class="mt-4 text-3xl font-extrabold leading-tight md:text-4xl">
+                                More Points,
+                                <span class="text-amber-400">More Savings.</span>
+                            </h2>
+
+                            <p class="mt-4 max-w-md text-sm leading-relaxed text-slate-400">
+                                Nikmati keuntungan eksklusif dari setiap
+                                transaksi reservasi dan kumpulkan poin
+                                untuk pengalaman booking berikutnya.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- CARD BENEFITS -->
+                    <div class="relative mt-10 grid grid-cols-2 gap-4 border-t border-white/10 pt-6">
+
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 text-amber-400">
+                                <i class="fa-solid fa-coins"></i>
+                                <span class="text-xs font-bold">POINT REWARD</span>
+                            </div>
+
+                            <p class="mt-3 text-xl font-extrabold">
+                                10% Cashback
+                            </p>
+
+                            <p class="mt-2 text-xs text-slate-400">
+                                Setiap transaksi reservasi
+                            </p>
+                        </div>
+
+                        <div class="min-w-0 border-l border-white/10 pl-5">
+                            <div class="flex items-center gap-2 text-amber-400">
+                                <i class="fa-solid fa-gift"></i>
+                                <span class="text-xs font-bold">REDEMPTION</span>
+                            </div>
+
+                            <p class="mt-3 text-xl font-extrabold">
+                                Point Exchange
+                            </p>
+
+                            <p class="mt-2 text-xs text-slate-400">
+                                Tukarkan poinmu
+                            </p>
+                        </div>
+
+                    </div>
                 </div>
 
-                <div class="rounded-xl border border-slate-200 border-l-4 border-l-amber-500 bg-white p-6 shadow-sm">
-                    <p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">
-                        <i class="fa-solid fa-gift mr-2 text-amber-500"></i>
-                        Rewards - Redeem
-                    </p>
-                    <h3 class="font-bold">Tukar Poin</h3>
-                    <p class="mt-2 text-xs leading-relaxed text-slate-500">
-                        Gunakan poin terkumpul untuk memotong tagihan booking jam berikutnya atau snack gratis.
-                    </p>
+                <!-- REWARD INFORMATION -->
+                <div class="flex min-w-0 flex-col gap-6">
+
+                    <!-- COLLECT POINTS -->
+                    <div class="flex-1 rounded-2xl border border-slate-200 border-l-4 border-l-red-600 bg-white p-7 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg">
+
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                                Level 1 - Cashback
+                            </span>
+
+                            <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-red-50 text-red-600">
+                                <i class="fa-solid fa-coins text-xl"></i>
+                            </div>
+                        </div>
+
+                        <h3 class="mt-5 text-xl font-extrabold text-slate-900">
+                            Kumpulkan Poin
+                        </h3>
+
+                        <p class="mt-3 text-sm leading-relaxed text-slate-500">
+                            Dapatkan cashback poin sebesar 10%
+                            secara instan dari setiap transaksi
+                            reservasi meja dan ruang kerja.
+                        </p>
+
+                        <div class="mt-5 rounded-lg bg-red-50 p-4">
+                            <p class="text-sm font-semibold text-red-600">
+                                <i class="fa-solid fa-circle-check mr-2"></i>
+                                Setiap transaksi memberikan reward!
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- REDEEM POINTS -->
+                    <div class="flex-1 rounded-2xl border border-slate-200 border-l-4 border-l-amber-500 bg-white p-7 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg">
+
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                                Rewards - Redeem
+                            </span>
+
+                            <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-amber-500">
+                                <i class="fa-solid fa-gift text-xl"></i>
+                            </div>
+                        </div>
+
+                        <h3 class="mt-5 text-xl font-extrabold text-slate-900">
+                            Tukar Poin
+                        </h3>
+
+                        <p class="mt-3 text-sm leading-relaxed text-slate-500">
+                            Gunakan poin yang telah terkumpul
+                            untuk mendapatkan potongan harga
+                            reservasi berikutnya.
+                        </p>
+
+                        <a href="{{ route('fasilitas') }}"
+                           class="mt-5 flex items-center justify-between rounded-lg bg-amber-50 p-4 text-sm font-bold text-amber-600 transition hover:bg-amber-100">
+
+                            Mulai Kumpulkan Reward
+
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </a>
+                    </div>
+
                 </div>
             </div>
         </section>
@@ -197,6 +349,7 @@
                     SPECIAL HAPPY HOUR
                     <span class="ml-2 rounded bg-red-600 px-2 py-1 text-[10px]">HEMAT 40%</span>
                 </h3>
+
                 <p class="mt-2 text-xs text-slate-400">
                     Senin - Kamis | 08.00 - 12.00 WIB
                 </p>
@@ -223,6 +376,7 @@
                             {{ $faq['question'] }}
                             <span class="faq-icon text-lg font-bold text-red-600">+</span>
                         </button>
+
                         <div class="faq-answer hidden border-t border-slate-100 px-4 py-4 text-xs leading-relaxed text-slate-500">
                             {{ $faq['answer'] }}
                         </div>
@@ -278,6 +432,7 @@
                 >
             </div>
         </section>
+
     </main>
 
     @include('partials.footer')
