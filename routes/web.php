@@ -1,0 +1,78 @@
+<?php
+
+use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BookingController;
+use App\Http\Controllers\PageController;
+use App\Http\Controllers\SpaceController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Customer / Public Routes
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/', [PageController::class, 'beranda'])
+    ->name('beranda');
+
+Route::get('/login', [AuthController::class, 'showLogin'])
+    ->name('login');
+
+// Login
+Route::post('/login', [AuthController::class, 'login'])
+    ->name('login.process');
+
+// Sign Up / Register
+Route::post('/register', [AuthController::class, 'register'])
+    ->name('register');
+
+// Logout
+Route::post('/logout', [AuthController::class, 'logout'])
+    ->name('logout');
+
+Route::get('/fasilitas', [SpaceController::class, 'fasilitas'])
+    ->name('fasilitas');
+
+Route::get('/reservasi', [BookingController::class, 'reservasi'])
+    ->name('reservasi');
+
+Route::get('/konfirmasi', [BookingController::class, 'konfirmasi'])
+    ->name('konfirmasi');
+
+
+/*
+|--------------------------------------------------------------------------
+| Admin / Staff Routes
+|--------------------------------------------------------------------------
+*/
+
+Route::prefix('admin')->name('admin.')->group(function () {
+
+    Route::get('/dashboard', [AdminController::class, 'dashboard'])
+        ->name('dashboard');
+
+    Route::get('/denah', [AdminController::class, 'denah'])
+        ->name('denah');
+
+    Route::get('/transaksi', [AdminController::class, 'transaksi'])
+        ->name('transaksi');
+
+});
+
+
+/*
+|--------------------------------------------------------------------------
+| Redirect Kompatibilitas URL Statis Lama (.html)
+|--------------------------------------------------------------------------
+*/
+
+Route::redirect('/index.html', '/');
+Route::redirect('/Beranda.html', '/');
+Route::redirect('/login.html', '/login');
+Route::redirect('/Fasilitas.html', '/fasilitas');
+Route::redirect('/Reservasi.html', '/reservasi');
+Route::redirect('/konfirmasi.html', '/konfirmasi');
+Route::redirect('/invoice.html', '/konfirmasi');
+Route::redirect('/admin-dashboard.html', '/admin/dashboard');
+Route::redirect('/AdminTransaksi.html', '/admin/transaksi');
