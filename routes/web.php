@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BookingConfirmationController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookingController;
@@ -37,8 +38,15 @@ Route::get('/fasilitas', [SpaceController::class, 'fasilitas'])
 Route::get('/reservasi', [BookingController::class, 'reservasi'])
     ->name('reservasi');
 
-Route::get('/konfirmasi', [BookingController::class, 'konfirmasi'])
-    ->name('konfirmasi');
+Route::middleware('auth')->group(function () {
+
+Route::get('/konfirmasi', [BookingConfirmationController::class, 'index'])
+        ->name('konfirmasi');
+
+Route::get('/riwayat-booking', [BookingConfirmationController::class, 'history'])
+        ->name('booking.history');
+
+});
 
 
 /*
