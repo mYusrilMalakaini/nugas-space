@@ -11,8 +11,8 @@ class PageController extends Controller
         $features = [
             [
                 'icon' => 'fa-regular fa-clock',
-                'title' => '08.00 - 23.00',
-                'desc' => 'Buka hingga larut malam untuk menemani deadline tugasmu.',
+                'title' => '08.00 - 17.00',
+                'desc' => 'Buka dari pagi hingga sore untuk menemani produktivitas dan tugasmu.',
                 'badge' => null,
             ],
             [
@@ -67,22 +67,10 @@ class PageController extends Controller
                 'image' => 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=500&q=80',
             ],
             [
-                'title' => 'Group Desk',
-                'desc' => 'Meja panjang fleksibel untuk kelompok tugas 4-6 orang.',
+                'title' => 'Meeting Room',
+                'desc' => 'Ruang rapat dengan TV untuk projector dan whiteboard.',
                 'price' => 'IDR 40.000 / jam',
                 'image' => 'https://images.unsplash.com/photo-1517502884422-41eaead166d4?auto=format&fit=crop&w=500&q=80',
-            ],
-            [
-                'title' => 'Silent Room',
-                'desc' => 'Zona hening tanpa percakapan untuk konsentrasi tinggi.',
-                'price' => 'IDR 20.000 / jam',
-                'image' => 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=500&q=80',
-            ],
-            [
-                'title' => 'Conference Room',
-                'desc' => 'Ruang rapat tertutup dengan TV projector dan whiteboard.',
-                'price' => 'IDR 75.000 / jam',
-                'image' => 'https://images.unsplash.com/photo-1577412647305-991150c7d163?auto=format&fit=crop&w=500&q=80',
             ],
         ];
 
@@ -113,7 +101,7 @@ class PageController extends Controller
             ],
             [
                 'question' => 'Apakah tersedia ruang private meeting?',
-                'answer' => 'Ya, Conference Room kami berkapasitas 8-10 orang lengkap dengan monitor presentasi dan papan tulis.',
+                'answer' => 'Ya, Meeting Room kami dilengkapi dengan TV untuk projector dan whiteboard.',
             ],
             [
                 'question' => 'Apakah parkir kendaraan berbayar?',

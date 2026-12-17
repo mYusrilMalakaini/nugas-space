@@ -2,13 +2,25 @@ const STORAGE_KEY = "UrbanSpaceTransactions";
         const tableBody = document.getElementById("transactionTable");
         const searchInput = document.getElementById("searchInput");
         const statusFilter = document.getElementById("statusFilter");
-        const unitInventory = Array.from({ length: 98 }, function(_, index) {
-            const deskNumber = index + 1;
-            return {
-                id: String(deskNumber),
-                type: deskNumber <= 52 ? "Meja • Lantai 1" : "Meja • Lantai 2"
-            };
-        });
+        const unitInventory = [
+            ...Array.from({ length: 39 }, function(_, index) {
+                const deskNumber = index + 1;
+                return {
+                    id: String(deskNumber),
+                    type: "Individual Desk • Lantai 1"
+                };
+            }),
+            { id: "MR-1", type: "Meeting Room • Lantai 1" },
+            { id: "MR-2", type: "Meeting Room • Lantai 1" },
+            { id: "MR-3", type: "Meeting Room • Lantai 1" },
+            ...Array.from({ length: 46 }, function(_, index) {
+                const deskNumber = index + 40;
+                return {
+                    id: String(deskNumber),
+                    type: "Individual Desk • Lantai 2"
+                };
+            })
+        ];
 
         function getTransactions() {
             try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); }
@@ -39,7 +51,7 @@ const STORAGE_KEY = "UrbanSpaceTransactions";
 
             const rows = unitInventory.map(unit => {
                 const booking = transactions.find(item => {
-                    if (item.unitId !== unit.id || item.date !== date || item.status === "Dibatalkan") return false;
+                    if (String(item.unitId || "").toUpperCase() !== unit.id.toUpperCase() || item.date !== date || item.status === "Dibatalkan") return false;
                     const bookingStart = minutes(item.time);
                     const bookingEnd = bookingStart + Number(item.duration || 0) * 60;
                     return start < bookingEnd && bookingStart < end;
@@ -114,9 +126,12 @@ const STORAGE_KEY = "UrbanSpaceTransactions";
                     const action = isVerified
                         ? '<span class="text-[11px] font-semibold text-emerald-600"><i class="fa-solid fa-check mr-1"></i>Selesai</span>'
                         : '<button type="button" data-verify="' + escapeHTML(item.id) + '" class="rounded-lg bg-red-600 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-red-700">Verifikasi</button>';
-                    return '<tr class="align-top hover:bg-slate-50/70">' +
+                        const unitSuffix = item.unitId && !String(item.space || "").toUpperCase().includes(String(item.unitId).toUpperCase())
+                            ? (String(item.unitId).toUpperCase().startsWith("MR-") ? " • " + escapeHTML(item.unitId) : " • Meja #" + escapeHTML(item.unitId))
+                            : "";
+                        return '<tr class="align-top hover:bg-slate-50/70">' +
                         '<td class="px-5 py-4"><p class="font-bold text-slate-800">' + escapeHTML(item.id) + '</p><p class="mt-1 font-semibold">' + escapeHTML(item.name) + '</p><p class="mt-1 text-[10px] text-slate-400">' + escapeHTML(item.phone) + '</p></td>' +
-                        '<td class="px-5 py-4"><p class="font-semibold text-slate-700">' + escapeHTML(item.space) + (item.unitId ? " • Meja #" + escapeHTML(item.unitId) : "") + '</p><p class="mt-1 text-[10px] text-slate-400">' + schedule + '</p></td>' +
+                        '<td class="px-5 py-4"><p class="font-semibold text-slate-700">' + escapeHTML(item.space) + unitSuffix + '</p><p class="mt-1 text-[10px] text-slate-400">' + schedule + '</p></td>' +
                         '<td class="px-5 py-4"><p class="font-semibold">' + payment + '</p><p class="mt-1 text-[10px] text-slate-400">' + escapeHTML(item.paymentProvider) + '</p></td>' +
                         '<td class="px-5 py-4 font-bold text-slate-800">' + money(item.total) + '</td>' +
                         '<td class="px-5 py-4"><span class="inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold ' + statusClass(item.status) + '">' + escapeHTML(item.status) + '</span></td>' +
@@ -170,4 +185,14 @@ const STORAGE_KEY = "UrbanSpaceTransactions";
         document.getElementById("monitorTime").addEventListener("change", renderUnitMonitoring);
         document.getElementById("monitorDuration").addEventListener("change", renderUnitMonitoring);
         window.addEventListener("storage", render);
+
+        const logoutBtn = document.getElementById("logoutBtn");
+        if (logoutBtn) {
+            logoutBtn.addEventListener("click", function() {
+                sessionStorage.removeItem("UrbanRole");
+                sessionStorage.removeItem("UrbanEmail");
+                window.location.href = "/login";
+            });
+        }
+
         render();

@@ -49,9 +49,12 @@
             <!-- Card Body -->
             <div class="px-7 pb-8 pt-7">
                 <div class="mb-7 text-center">
-                    <div class="mb-3 inline-flex items-center gap-1">
-                        <span class="text-3xl font-extrabold tracking-tight text-slate-900">Urban</span>
-                        <span class="mt-3 text-xs font-bold uppercase tracking-widest text-red-600">space</span>
+                    <div class="mb-3 flex justify-center">
+                        <img
+                            src="{{ asset('assets/images/logo-urbanspace.png') }}"
+                            alt="Urban Space"
+                            class="h-8 w-auto object-contain"
+                        >
                     </div>
 
                     <h1 id="loginTitle" class="text-lg font-bold text-slate-800">

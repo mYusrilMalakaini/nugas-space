@@ -8,12 +8,11 @@ const paymentProvider = document.getElementById("paymentProvider");
 const bookingResult = document.getElementById("bookingResult");
 const simulatePaymentButton = document.getElementById("simulatePaymentButton");
 const STORAGE_KEY = "UrbanSpaceTransactions";
+const ADMIN_SPACES_KEY = "Urban_admin_spaces_v3";
 
 const spaceNames = {
     individual: "Individual Desk",
-    group: "Group Desk",
-    silent: "Silent Room",
-    conference: "Conference Room"
+    meeting: "Meeting Room"
 };
 
 function readJSON(key, fallback) {
@@ -55,16 +54,48 @@ const deskSelection = selectedDesk || pendingBooking;
 const selectedUnitId = deskSelection
     ? (deskSelection.deskNumber ?? deskSelection.unitId ?? null)
     : null;
+const isSelectedMeeting = Boolean(
+    (deskSelection && deskSelection.spaceKey === "meeting") ||
+    (selectedUnitId !== null && String(selectedUnitId).toUpperCase().startsWith("MR-"))
+);
+
+function getSelectedSpaceLabel() {
+    if (selectedUnitId === null) {
+        return spaceNames[spaceType.value] || "Individual Desk";
+    }
+    if (isSelectedMeeting) {
+        return "Meeting Room - " + String(selectedUnitId).toUpperCase();
+    }
+    return "Individual Desk - Meja #" + selectedUnitId;
+}
+
+function getAdminUnit(unitId) {
+    if (unitId === null || unitId === undefined) return null;
+    const list = readJSON(ADMIN_SPACES_KEY, []);
+    if (!Array.isArray(list)) return null;
+    const target = String(unitId).toUpperCase();
+    return list.find(function(item) {
+        return item && String(item.unitId || "").toUpperCase() === target;
+    }) || null;
+}
 
 function getSelectedPrice() {
+    if (selectedUnitId !== null) {
+        const adminUnit = getAdminUnit(selectedUnitId);
+        if (adminUnit && Number(adminUnit.price) > 0) {
+            return Number(adminUnit.price);
+        }
+        if (deskSelection && Number(deskSelection.customPrice) > 0) {
+            return Number(deskSelection.customPrice);
+        }
+    }
     return Number(spaceType.options[spaceType.selectedIndex].dataset.price);
 }
 
 function updateSummary() {
     const price = getSelectedPrice();
     const duration = Number(durationInput.value);
-    document.getElementById("summarySpace").textContent =
-selectedUnitId !== null ? "Individual Desk - Meja #" + selectedUnitId : spaceNames[spaceType.value];
+    document.getElementById("summarySpace").textContent = getSelectedSpaceLabel();
     document.getElementById("summaryPrice").textContent = rupiah(price);
     document.getElementById("summaryDuration").textContent = duration + " jam";
     document.getElementById("totalPrice").textContent = rupiah(price * duration);
@@ -102,9 +133,9 @@ function setTodayAsMinimum() {
         selectedDate && selectedDate >= today
     ) ? selectedDate : today;
 
-    // Pilihan meja
+    // Pilihan meja / meeting room
     if (deskSelection) {
-        spaceType.value = "individual";
+        spaceType.value = isSelectedMeeting ? "meeting" : "individual";
         spaceType.disabled = true;
 
         if (deskSelection.time) {
@@ -121,16 +152,15 @@ function setTodayAsMinimum() {
             customerName.value = deskSelection.name;
         }
 
-        const selectedInfo = document.getElementById("selectedDeskInfo");
-
-        if (selectedInfo) {
-            selectedInfo.textContent =
-                "Meja #" + deskSelection.id +
-                (deskSelection.date ? " • " + bookingDate.value : "") +
-                (deskSelection.time ? " • " + deskSelection.time : "") +
-                (deskSelection.duration ? " selama " + deskSelection.duration + " jam" : "");
+        const selectedNotice = document.getElementById("selectedDeskNotice");
+        const selectedSummary = document.getElementById("selectedDeskSummary");
+        if (selectedNotice && selectedSummary && selectedUnitId !== null) {
+            selectedNotice.classList.remove("hidden");
+            selectedSummary.textContent =
+                getSelectedSpaceLabel() +
+                (bookingDate.value ? " • " + bookingDate.value : "") +
+                (startTime.value ? " • " + startTime.value + " WIB" : "");
         }
-
     }
 
     // Tanggal, jam, dan durasi tetap bisa diedit
@@ -146,7 +176,7 @@ function hasBookingConflict(unitId, date, time, duration, transactions) {
 
     return transactions.some(function(item) {
 if (
-    String(item.unitId) !== String(unitId) ||
+    String(item.unitId || "").toUpperCase() !== String(unitId).toUpperCase() ||
     item.date !== date ||
     item.status === "Dibatalkan"
 ) return false;
@@ -188,8 +218,8 @@ alert("Nomor WhatsApp tidak valid.");
 return;
     }
 
-    if (time < "08:00" || time > "22:00") {
-alert("Jam mulai reservasi harus berada antara pukul 08.00 sampai 22.00 WIB.");
+    if (time < "08:00" || time > "16:00") {
+alert("Jam mulai reservasi harus berada antara pukul 08.00 sampai 16.00 WIB (jam operasional 08.00 - 17.00 WIB).");
 return;
     }
 
@@ -200,31 +230,39 @@ return;
     }
 
     const endHour = Number(time.slice(0, 2)) + Number(time.slice(3, 5)) / 60 + duration;
-    if (endHour > 23) {
-alert("Durasi reservasi melewati jam operasional (maksimal sampai pukul 23.00).");
+    if (endHour > 17) {
+alert("Durasi reservasi melewati jam operasional (maksimal sampai pukul 17.00 WIB).");
+return;
+    }
+
+    const adminUnit = getAdminUnit(selectedUnitId);
+    if (adminUnit && adminUnit.status === "maintenance") {
+alert("Maaf, unit tersebut sedang dalam perbaikan (Maintenance). Silakan pilih unit lain.");
+return;
+    }
+    if (adminUnit && adminUnit.status === "occupied") {
+alert("Maaf, unit tersebut sedang tidak tersedia. Silakan kembali ke Fasilitas dan pilih unit lain.");
 return;
     }
 
     const transactions = getTransactions();
     if (selectedUnitId !== null && hasBookingConflict(selectedUnitId, date, time, duration, transactions)) {
-alert("Maaf, meja tersebut baru saja dipesan. Silakan kembali ke Fasilitas dan pilih meja lain.");
+alert("Maaf, unit tersebut baru saja dipesan. Silakan kembali ke Fasilitas dan pilih unit lain.");
 return;
     }
 
     const bookingId = "NGS-" + Date.now().toString().slice(-8);
-    const selectedSpaceName = selectedUnitId !== null
-? "Individual Desk - Meja #" + selectedUnitId
-: spaceNames[spaceType.value];
+    const selectedSpaceName = getSelectedSpaceLabel();
 
     const transaction = {
 id: bookingId,
 bookingId: bookingId,
-unitId: selectedUnitId !== null ? String(selectedUnitId) : spaceType.value,
-deskNumber: selectedUnitId !== null ? String(selectedUnitId) : null,
+unitId: selectedUnitId !== null ? String(selectedUnitId).toUpperCase() : spaceType.value,
+deskNumber: selectedUnitId !== null ? String(selectedUnitId).toUpperCase() : null,
 name: name,
 phone: phone,
 space: selectedSpaceName,
-spaceKey: selectedUnitId !== null ? "individual" : spaceType.value,
+spaceKey: selectedUnitId !== null ? (isSelectedMeeting ? "meeting" : "individual") : spaceType.value,
 date: date,
 time: time,
 duration: duration,

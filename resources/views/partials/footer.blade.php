@@ -3,9 +3,12 @@
         <div class="grid gap-9 sm:grid-cols-2 lg:grid-cols-4">
 
             <div>
-                <div class="mb-4 flex flex-col leading-none">
-                    <span class="text-2xl font-extrabold text-white">Urban</span>
-                    <span class="mt-1 text-[10px] font-bold tracking-[3px] text-red-400">SPACE</span>
+                <div class="mb-4 inline-flex items-center rounded-lg bg-white px-3 py-2">
+                    <img
+                        src="{{ asset('assets/images/logo-urbanspace.png') }}"
+                        alt="Urban Space"
+                        class="h-6 w-auto object-contain"
+                    >
                 </div>
 
                 <p class="text-xs leading-relaxed">

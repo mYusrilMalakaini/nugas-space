@@ -75,9 +75,12 @@
                 <div class="flex flex-col justify-between gap-4 bg-slate-900 p-6 text-white sm:flex-row sm:items-center sm:p-8">
                     <div>
                         <div class="flex items-center gap-3">
-                            <div class="flex flex-col rounded-lg bg-white px-3 py-1.5 leading-none">
-                                <span class="text-lg font-extrabold text-slate-900">NUGAS</span>
-                                <span class="text-[9px] font-bold tracking-[2.5px] text-red-600">SPACE</span>
+                            <div class="inline-flex items-center rounded-lg bg-white px-3 py-2">
+                                <img
+                                    src="{{ asset('assets/images/logo-urbanspace.png') }}"
+                                    alt="Urban Space"
+                                    class="h-6 w-auto object-contain"
+                                >
                             </div>
                             <span class="rounded-md bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-200">Official Receipt</span>
                         </div>
