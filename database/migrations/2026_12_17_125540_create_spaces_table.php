@@ -10,17 +10,14 @@ return new class extends Migration
     {
         Schema::create('spaces', function (Blueprint $table) {
             $table->id();
-
+            $table->string('unit_id')->unique(); // '1'..'85', 'MR-1'..'MR-3'
+            $table->string('code')->unique();    // 'M-01'..'M-85', 'MR-1'..'MR-3'
             $table->string('name');
-            $table->string('type');
-            $table->string('floor')->nullable();
-
-            $table->decimal('price_per_hour', 12, 2);
-            $table->unsignedInteger('capacity')->default(1);
-
-            $table->string('status')->default('available');
-            $table->text('description')->nullable();
-
+            $table->string('category');          // 'Individual Desk' / 'Meeting Room'
+            $table->string('floor');             // 'Lantai 1 - Non-Smoking', dll.
+            $table->unsignedInteger('price');
+            $table->string('status')->default('available'); // available / occupied / maintenance
+            $table->text('facilities')->nullable();
             $table->timestamps();
         });
     }

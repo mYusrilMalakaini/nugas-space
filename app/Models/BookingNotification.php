@@ -10,17 +10,16 @@ class BookingNotification extends Model
     protected $fillable = [
         'user_id',
         'booking_id',
+        'type',
         'title',
-        'message',
+        'description',
         'is_read',
-        'read_at',
     ];
 
     protected function casts(): array
     {
         return [
             'is_read' => 'boolean',
-            'read_at' => 'datetime',
         ];
     }
 

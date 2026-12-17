@@ -11,10 +11,10 @@ class UserSeeder extends Seeder
     public function run(): void
     {
         User::updateOrCreate(
-            ['email' => 'staff@urbanspace.test'],
+            ['email' => 'admin@gmail.com'],
             [
-                'name' => 'Demo Staff Urban Space',
-                'password' => Hash::make('Staff12345!'),
+                'name' => 'Admin Urban Space',
+                'password' => Hash::make('admin'),
                 'role' => 'staff',
                 'phone' => '081234567890',
                 'points' => 0,

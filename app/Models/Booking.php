@@ -9,32 +9,29 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Booking extends Model
 {
     protected $fillable = [
+        'booking_code',
         'user_id',
         'space_id',
-        'booking_code',
-        'check_in_code',
+        'customer_name',
+        'customer_phone',
+        'customer_email',
         'booking_date',
         'start_time',
         'end_time',
         'duration',
         'total_price',
-        'discount',
+        'points_earned',
         'payment_method',
-        'payment_status',
-        'booking_status',
-        'cashback',
-        'points_used',
+        'payment_provider',
+        'status',
+        'verified_at',
     ];
 
     protected function casts(): array
     {
         return [
             'booking_date' => 'date',
-            'duration' => 'integer',
-            'total_price' => 'decimal:2',
-            'discount' => 'decimal:2',
-            'cashback' => 'decimal:2',
-            'points_used' => 'integer',
+            'verified_at'  => 'datetime',
         ];
     }
 

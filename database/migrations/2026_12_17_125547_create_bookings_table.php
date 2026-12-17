@@ -10,38 +10,23 @@ return new class extends Migration
     {
         Schema::create('bookings', function (Blueprint $table) {
             $table->id();
-
-            $table->foreignId('user_id')
-                ->constrained('users')
-                ->cascadeOnDelete();
-
-            $table->foreignId('space_id')
-                ->constrained('spaces')
-                ->restrictOnDelete();
-
             $table->string('booking_code')->unique();
-            $table->string('check_in_code')->unique();
-
+            $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('space_id')->constrained('spaces')->cascadeOnDelete();
+            $table->string('customer_name');
+            $table->string('customer_phone');
+            $table->string('customer_email')->nullable();
             $table->date('booking_date');
             $table->time('start_time');
             $table->time('end_time');
-
             $table->unsignedInteger('duration');
-
-            $table->decimal('total_price', 12, 2);
-            $table->decimal('discount', 12, 2)->default(0);
-
-            $table->string('payment_method')->nullable();
-            $table->string('payment_status')->default('pending');
-            $table->string('booking_status')->default('pending');
-
-            $table->decimal('cashback', 12, 2)->default(0);
-            $table->unsignedInteger('points_used')->default(0);
-
+            $table->unsignedInteger('total_price');
+            $table->unsignedInteger('points_earned')->default(0);
+            $table->string('payment_method'); // 'cash' / 'noncash'
+            $table->string('payment_provider')->nullable();
+            $table->string('status')->default('pending_payment'); // pending_payment, waiting_verification, verified, cancelled
+            $table->timestamp('verified_at')->nullable();
             $table->timestamps();
-
-            $table->index(['user_id', 'booking_status']);
-            $table->index('booking_date');
         });
     }
 

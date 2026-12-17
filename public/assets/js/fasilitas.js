@@ -9,13 +9,23 @@ const isAdminMode = mapContainer && mapContainer.dataset.mode === "admin";
 
 const OPEN_HOUR = 8;
 const CLOSE_HOUR = 17;
+const AVAILABILITY_ENDPOINT =
+    (mapContainer && mapContainer.dataset.availabilityUrl) || "/fasilitas/availability";
 
-filterDate.value = todayStr;
-filterDate.min = todayStr;
+if (!filterDate.value) {
+    filterDate.value = todayStr;
+}
+if (!filterDate.min) {
+    filterDate.min = todayStr;
+}
 
 let currentFloor = 1;
 let selectedUnitId = null;
 let toastTimer;
+let latestRequestId = 0;
+
+// Cache data 88 unit terbaru dari endpoint /fasilitas/availability (key: unit_id uppercase)
+let spacesMap = {};
 
 // Struktur Tata Letak Nomor Meja & Meeting Room
 // Lantai 1: Meja 1 - 39 (Individual Desk) + Meeting Room MR-1, MR-2, MR-3
@@ -62,38 +72,30 @@ const floorLayouts = {
     }
 };
 
-// Sumber data reservasi bersama & status/tarif unit dari Admin Dashboard
-const STORAGE_KEY = "UrbanSpaceTransactions";
-const ADMIN_SPACES_KEY = "Urban_admin_spaces_v3";
-
-function getAdminSpacesMap() {
-    try {
-        const list = JSON.parse(localStorage.getItem(ADMIN_SPACES_KEY) || "[]");
-        const map = {};
-        if (Array.isArray(list)) {
-            list.forEach(function(item) {
-                if (item && item.unitId) {
-                    map[String(item.unitId).toUpperCase()] = item;
-                }
-            });
-        }
-        return map;
-    } catch (error) {
-        return {};
-    }
+function normalizeUnitId(unitId) {
+    return String(unitId).toUpperCase();
 }
 
-function getAdminUnit(unitId) {
-    const map = getAdminSpacesMap();
-    return map[String(unitId).toUpperCase()] || null;
+function getSpaceData(unitId) {
+    return spacesMap[normalizeUnitId(unitId)] || null;
 }
 
 function isMeetingRoom(unitId) {
-    return String(unitId).toUpperCase().startsWith("MR-");
+    const space = getSpaceData(unitId);
+    if (space && space.category) {
+        return space.category === "Meeting Room";
+    }
+    return normalizeUnitId(unitId).startsWith("MR-");
 }
 
 function getUnitDisplayName(unitId) {
-    const normalized = String(unitId).toUpperCase();
+    const normalized = normalizeUnitId(unitId);
+    const space = getSpaceData(normalized);
+
+    if (space && space.name) {
+        return isMeetingRoom(normalized) ? `${space.name} (${space.code})` : space.name;
+    }
+
     if (normalized === "MR-1") return "Meeting Room 1 (MR-1)";
     if (normalized === "MR-2") return "Meeting Room 2 (MR-2)";
     if (normalized === "MR-3") return "Meeting Room 3 (MR-3)";
@@ -101,48 +103,25 @@ function getUnitDisplayName(unitId) {
 }
 
 function getUnitRate(unitId) {
-    const adminUnit = getAdminUnit(unitId);
-    if (adminUnit && Number(adminUnit.price) > 0) {
-        return Number(adminUnit.price);
+    const space = getSpaceData(unitId);
+    if (space && Number(space.price) > 0) {
+        return Number(space.price);
     }
     return isMeetingRoom(unitId) ? 40000 : 15000;
-}
-
-function getReservationsDB() {
-    try {
-        const transactions = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-
-        return transactions
-            .filter(function(item) {
-                return item.unitId && item.status !== "Dibatalkan";
-            })
-            .map(function(item) {
-                const startHour = Number(String(item.time || "00:00").split(":")[0]);
-                return {
-                    unitId: String(item.unitId).toUpperCase(),
-                    date: item.date,
-                    startHour: startHour,
-                    endHour: startHour + Number(item.duration || 0),
-                    holder: item.name || "Pemesan",
-                    status: item.status === "Terverifikasi" ? "confirmed" : "unconfirmed"
-                };
-            });
-    } catch (error) {
-        console.error("Gagal membaca data reservasi:", error);
-        return [];
-    }
 }
 
 function formatHour(h) {
     return String(h).padStart(2, "0") + ":00";
 }
 
-function isOverlap(startA, endA, startB, endB) {
-    return startA < endB && endA > startB;
-}
-
-// Menentukan informasi zona dari kode unit
 function getDeskZoneInfo(unitId) {
+    const space = getSpaceData(unitId);
+    if (space && space.floor) {
+        return isMeetingRoom(unitId)
+            ? `${space.floor} • Meeting Room`
+            : space.floor;
+    }
+
     if (isMeetingRoom(unitId)) {
         return "Lantai 1 • Meeting Room";
     }
@@ -156,57 +135,70 @@ function getDeskZoneInfo(unitId) {
     return "Lantai 2 • Non-Smoking Indoor";
 }
 
-// Mengecek ketersediaan suatu unit pada tanggal & jam terpilih (termasuk status Maintenance/Occupied dari Admin)
-function getDeskStatus(unitId, dateVal, reqStart, reqEnd) {
-    const normalizedId = String(unitId).toUpperCase();
-    const adminUnit = getAdminUnit(normalizedId);
+// Mengambil status efektif unit dari respons backend (/fasilitas/availability)
+function getDeskStatus(unitId) {
+    const space = getSpaceData(unitId);
 
-    if (adminUnit && adminUnit.status === "maintenance") {
-        return { state: "maintenance", record: null };
+    if (!space) {
+        return { state: "available", record: null, space: null };
     }
 
-    if (adminUnit && adminUnit.status === "occupied") {
+    if (space.effective_status === "maintenance") {
+        return { state: "maintenance", record: null, space: space };
+    }
+
+    if (space.effective_status === "occupied") {
+        if (space.active_booking) {
+            return {
+                state: "confirmed",
+                record: {
+                    bookingCode: space.active_booking.booking_code,
+                    holder: space.active_booking.customer_name || "Pemesan",
+                    startTime: space.active_booking.start_time,
+                    endTime: space.active_booking.end_time
+                },
+                space: space
+            };
+        }
+
         return {
             state: "confirmed",
             record: {
+                bookingCode: null,
                 holder: "Ditutup / Terisi (Admin)",
-                startHour: OPEN_HOUR,
-                endHour: CLOSE_HOUR
-            }
+                startTime: formatHour(OPEN_HOUR),
+                endTime: formatHour(CLOSE_HOUR)
+            },
+            space: space
         };
     }
 
-    const conflicts = getReservationsDB().filter(function(r) {
-        return (
-            r.unitId === normalizedId &&
-            r.date === dateVal &&
-            isOverlap(reqStart, reqEnd, r.startHour, r.endHour)
-        );
-    });
-
-    const confirmedConflict = conflicts.find(function(c) {
-        return c.status === "confirmed";
-    });
-    if (confirmedConflict) {
-        return { state: "confirmed", record: confirmedConflict };
+    if (space.effective_status === "pending") {
+        return {
+            state: "unconfirmed",
+            record: space.active_booking
+                ? {
+                      bookingCode: space.active_booking.booking_code,
+                      holder: space.active_booking.customer_name || "Pemesan",
+                      startTime: space.active_booking.start_time,
+                      endTime: space.active_booking.end_time
+                  }
+                : {
+                      bookingCode: null,
+                      holder: "Pemesan Sementara",
+                      startTime: formatHour(parseInt(filterTime.value, 10)),
+                      endTime: formatHour(parseInt(filterTime.value, 10) + parseInt(filterDuration.value, 10))
+                  },
+            space: space
+        };
     }
 
-    const unconfirmedConflict = conflicts.find(function(c) {
-        return c.status === "unconfirmed";
-    });
-    if (unconfirmedConflict) {
-        return { state: "unconfirmed", record: unconfirmedConflict };
-    }
-
-    return { state: "available", record: null };
+    return { state: "available", record: null, space: space };
 }
 
 // Membuat class warna dan atribut tombol unit berdasarkan statusnya
 function getDeskButtonMeta(unitId) {
-    const dateVal = filterDate.value;
-    const startHour = parseInt(filterTime.value, 10);
-    const endHour = startHour + parseInt(filterDuration.value, 10);
-    const statusObj = getDeskStatus(unitId, dateVal, startHour, endHour);
+    const statusObj = getDeskStatus(unitId);
     const label = getUnitDisplayName(unitId);
 
     let colorClass = "desk-available";
@@ -307,6 +299,9 @@ function createQuadClusterHTML(quadArray) {
 // Komponen HTML Tombol Meeting Room Vertikal (Lantai 1 Kanan & Kiri Bawah)
 function createMeetingRoomButtonHTML(room) {
     const meta = getDeskButtonMeta(room.id);
+    const space = getSpaceData(room.id);
+    const displayName = space && space.name ? space.name : room.name;
+
     return `
         <button
             type="button"
@@ -317,7 +312,7 @@ function createMeetingRoomButtonHTML(room) {
         >
             <span class="rot-right whitespace-nowrap text-xs">${room.shortLabel}</span>
         </button>
-        <span class="meeting-room-label">${room.name}</span>
+        <span class="meeting-room-label">${displayName}</span>
     `;
 }
 
@@ -340,6 +335,59 @@ function createLowerMeetingRoomHTML(room) {
     `;
 }
 
+// Ambil ketersediaan terbaru 88 unit dari backend lalu render denah
+async function fetchAvailabilityAndRender(showSuccessToast = false) {
+    const requestId = ++latestRequestId;
+    const dateVal = filterDate.value || todayStr;
+    const startHour = parseInt(filterTime.value, 10) || OPEN_HOUR;
+    const duration = parseInt(filterDuration.value, 10) || 1;
+    const startTimeStr = formatHour(startHour);
+
+    const params = new URLSearchParams({
+        date: dateVal,
+        start_time: startTimeStr,
+        duration: String(duration)
+    });
+
+    try {
+        const response = await fetch(`${AVAILABILITY_ENDPOINT}?${params.toString()}`, {
+            headers: {
+                Accept: "application/json",
+                "X-Requested-With": "XMLHttpRequest"
+            }
+        });
+
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+
+        const payload = await response.json();
+
+        // Abaikan respons lama jika ada request yang lebih baru
+        if (requestId !== latestRequestId) return;
+
+        const nextMap = {};
+        if (Array.isArray(payload.spaces)) {
+            payload.spaces.forEach(function(space) {
+                nextMap[normalizeUnitId(space.unit_id)] = space;
+            });
+        }
+        spacesMap = nextMap;
+
+        renderFloorPlan();
+
+        if (showSuccessToast) {
+            showToast("Ketersediaan denah berhasil diperbarui dari server!");
+        }
+    } catch (error) {
+        console.error("Gagal mengambil ketersediaan denah:", error);
+        if (requestId === latestRequestId) {
+            renderFloorPlan();
+            showToast("Gagal memuat ketersediaan terbaru dari server.");
+        }
+    }
+}
+
 // Render seluruh denah sesuai lantai yang aktif
 function renderFloorPlan() {
     const layout = floorLayouts[currentFloor];
@@ -349,14 +397,16 @@ function renderFloorPlan() {
 
     // Update Jadwal Badge (jam operasional 08.00 - 17.00 WIB)
     const scheduleBadge = document.getElementById("scheduleSummaryBadge");
-    if (endHour > CLOSE_HOUR) {
-        scheduleBadge.textContent =
-            dateVal + " • " + formatHour(startHour) + " - " + formatHour(endHour) + " WIB (Melewati 17:00)";
-        scheduleBadge.className = "rounded bg-amber-100 px-2.5 py-1 font-semibold text-amber-800";
-    } else {
-        scheduleBadge.textContent =
-            dateVal + " • " + formatHour(startHour) + " - " + formatHour(endHour) + " WIB";
-        scheduleBadge.className = "rounded bg-red-50 px-2.5 py-1 font-semibold text-red-600";
+    if (scheduleBadge) {
+        if (endHour > CLOSE_HOUR) {
+            scheduleBadge.textContent =
+                dateVal + " • " + formatHour(startHour) + " - " + formatHour(endHour) + " WIB (Melewati 17:00)";
+            scheduleBadge.className = "rounded bg-amber-100 px-2.5 py-1 font-semibold text-amber-800";
+        } else {
+            scheduleBadge.textContent =
+                dateVal + " • " + formatHour(startHour) + " - " + formatHour(endHour) + " WIB";
+            scheduleBadge.className = "rounded bg-red-50 px-2.5 py-1 font-semibold text-red-600";
+        }
     }
 
     // Atur tampilan khusus Lantai 1 vs Lantai 2
@@ -420,7 +470,7 @@ function renderFloorPlan() {
     let maintCount = 0;
 
     floorUnits.forEach(function(unitId) {
-        const st = getDeskStatus(unitId, dateVal, startHour, endHour).state;
+        const st = getDeskStatus(unitId).state;
         if (st === "available") availCount++;
         else if (st === "unconfirmed") unconfCount++;
         else if (st === "maintenance") maintCount++;
@@ -461,7 +511,7 @@ window.handleDeskClick = function(unitId) {
     const startHour = parseInt(filterTime.value, 10);
     const duration = parseInt(filterDuration.value, 10);
     const endHour = startHour + duration;
-    const statusObj = getDeskStatus(unitId, dateVal, startHour, endHour);
+    const statusObj = getDeskStatus(unitId);
 
     // Mode Admin: tampilkan modal detail status unit tanpa mengarahkan ke checkout pelanggan
     if (isAdminMode) {
@@ -490,15 +540,32 @@ window.handleDeskClick = function(unitId) {
     }
 
     if (statusObj.state === "unconfirmed") {
-        showToast(
-            label + " sedang menunggu pembayaran/verifikasi. Silakan pilih unit lain."
-        );
+        openWarnModal(unitId, statusObj);
         return;
     }
 
-    selectedUnitId = String(unitId).toUpperCase();
+    selectedUnitId = normalizeUnitId(unitId);
     openBookingModal(selectedUnitId);
 };
+
+function openWarnModal(unitId, statusObj) {
+    const warnModal = document.getElementById("doubleBookingModal");
+    const label = getUnitDisplayName(unitId);
+
+    if (!warnModal) {
+        showToast(label + " sedang menunggu pembayaran/verifikasi. Silakan pilih unit lain.");
+        return;
+    }
+
+    document.getElementById("warnDeskTitle").textContent = label;
+    document.getElementById("warnHolder").textContent = statusObj.record ? statusObj.record.holder : "-";
+    document.getElementById("warnTime").textContent = statusObj.record
+        ? `${statusObj.record.startTime} - ${statusObj.record.endTime} WIB`
+        : "-";
+
+    warnModal.classList.remove("hidden");
+    warnModal.classList.add("flex");
+}
 
 function openAdminUnitModal(unitId, statusObj, dateVal, startHour, endHour) {
     const modal = document.getElementById("adminUnitDetailModal");
@@ -525,6 +592,12 @@ function openAdminUnitModal(unitId, statusObj, dateVal, startHour, endHour) {
     document.getElementById("adminModalSchedule").textContent =
         dateVal + " | " + formatHour(startHour) + " - " + formatHour(endHour) + " WIB";
 
+    const facilitiesEl = document.getElementById("adminModalFacilities");
+    if (facilitiesEl) {
+        const space = getSpaceData(unitId);
+        facilitiesEl.textContent = (space && space.facilities) ? space.facilities : "-";
+    }
+
     const statusBadge = document.getElementById("adminModalStatus");
     statusBadge.textContent = statusLabelMap[statusObj.state] || "Tersedia";
     statusBadge.className = "inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-bold " +
@@ -534,9 +607,10 @@ function openAdminUnitModal(unitId, statusObj, dateVal, startHour, endHour) {
     if (statusObj.state === "maintenance") {
         holderBox.textContent = "Unit sedang dinonaktifkan (Maintenance) dari Dashboard Admin.";
     } else if (statusObj.record) {
+        const bookingCodeInfo = statusObj.record.bookingCode ? ` [${statusObj.record.bookingCode}]` : "";
         holderBox.textContent =
-            "Dipesan oleh " + statusObj.record.holder + " (" +
-            formatHour(statusObj.record.startHour) + " - " + formatHour(statusObj.record.endHour) + " WIB)";
+            "Dipesan oleh " + statusObj.record.holder + bookingCodeInfo + " (" +
+            statusObj.record.startTime + " - " + statusObj.record.endTime + " WIB)";
     } else {
         holderBox.textContent = "Belum ada reservasi pada rentang waktu ini.";
     }
@@ -569,6 +643,7 @@ function openBookingModal(unitId) {
     document.getElementById("summaryDeskInfo").textContent = label + " (" + getDeskZoneInfo(unitId) + ")";
     document.getElementById("summaryDateTime").textContent =
         dateVal + " | " + formatHour(startHour) + " - " + formatHour(endHour) + " WIB";
+
     const rateLabelEl = document.getElementById("summaryRateLabel");
     if (rateLabelEl) {
         rateLabelEl.textContent = "Total Biaya (IDR " + rate.toLocaleString("id-ID") + "/jam):";
@@ -634,59 +709,78 @@ if (bookingFormEl) {
             return;
         }
 
+        const startTimeStr = formatHour(startHour);
+        const space = getSpaceData(selectedUnitId);
+
         const pendingBooking = {
+            spaceId: space ? space.id : null,
             unitId: String(selectedUnitId),
             name: nameVal,
             date: dateVal,
-            time: String(startHour).padStart(2, "0") + ":00",
+            time: startTimeStr,
             duration: duration,
             spaceKey: isMeetingRoom(selectedUnitId) ? "meeting" : "individual",
             customPrice: getUnitRate(selectedUnitId)
         };
 
+        // Simpan di sessionStorage (kompatibel dengan reservasi.js lama) + teruskan lewat query URL untuk backend Laravel
         sessionStorage.setItem("UrbanPendingBooking", JSON.stringify(pendingBooking));
-        window.location.href = "/reservasi";
+
+        const queryParams = new URLSearchParams({
+            unit_id: String(selectedUnitId),
+            date: dateVal,
+            start_time: startTimeStr,
+            duration: String(duration),
+            name: nameVal
+        });
+        if (space && space.id) {
+            queryParams.set("space_id", String(space.id));
+        }
+
+        window.location.href = `/reservasi?${queryParams.toString()}`;
     });
 }
 
 // Fitur Cari Unit Cepat (1 - 85 atau MR-1 - MR-3)
-document.getElementById("btnFindDesk").addEventListener("click", function() {
-    const raw = searchDeskInput.value.trim().toUpperCase().replace(/\s+/g, "-");
-    let targetId = null;
-    let targetFloor = null;
+const btnFindDesk = document.getElementById("btnFindDesk");
+if (btnFindDesk) {
+    btnFindDesk.addEventListener("click", function() {
+        const raw = searchDeskInput.value.trim().toUpperCase().replace(/\s+/g, "-");
+        let targetId = null;
+        let targetFloor = null;
 
-    if (/^MR-?[1-3]$/.test(raw)) {
-        const mrNum = raw.replace(/\D/g, "");
-        targetId = "MR-" + mrNum;
-        targetFloor = 1;
-    } else {
-        const num = parseInt(raw, 10);
-        if (num >= 1 && num <= 85) {
-            targetId = String(num);
-            targetFloor = num <= 39 ? 1 : 2;
+        if (/^MR-?[1-3]$/.test(raw)) {
+            const mrNum = raw.replace(/\D/g, "");
+            targetId = "MR-" + mrNum;
+            targetFloor = 1;
+        } else {
+            const num = parseInt(raw, 10);
+            if (num >= 1 && num <= 85) {
+                targetId = String(num);
+                targetFloor = num <= 39 ? 1 : 2;
+            }
         }
-    }
 
-    if (!targetId) {
-        renderFloorPlan();
-        showToast("Ketersediaan denah berhasil diperbarui!");
-        return;
-    }
+        if (!targetId) {
+            fetchAvailabilityAndRender(true);
+            return;
+        }
 
-    if (currentFloor !== targetFloor) {
-        currentFloor = targetFloor;
-        renderFloorPlan();
-    }
+        if (currentFloor !== targetFloor) {
+            currentFloor = targetFloor;
+            renderFloorPlan();
+        }
 
-    const btnEl = document.getElementById("desk-btn-" + targetId);
-    if (btnEl) {
-        btnEl.scrollIntoView({ behavior: "smooth", block: "center" });
-        btnEl.classList.add("ring-4", "ring-slate-900", "scale-110");
-        setTimeout(function() {
-            btnEl.classList.remove("ring-4", "ring-slate-900", "scale-110");
-        }, 2200);
-    }
-});
+        const btnEl = document.getElementById("desk-btn-" + targetId);
+        if (btnEl) {
+            btnEl.scrollIntoView({ behavior: "smooth", block: "center" });
+            btnEl.classList.add("ring-4", "ring-slate-900", "scale-110");
+            setTimeout(function() {
+                btnEl.classList.remove("ring-4", "ring-slate-900", "scale-110");
+            }, 2200);
+        }
+    });
+}
 
 function showToast(message) {
     clearTimeout(toastTimer);
@@ -699,16 +793,17 @@ function showToast(message) {
     }, 3200);
 }
 
-// Render ulang setiap kali tanggal/jam/durasi diubah
-filterDate.addEventListener("change", renderFloorPlan);
-filterTime.addEventListener("change", renderFloorPlan);
-filterDuration.addEventListener("change", renderFloorPlan);
+// Ambil ulang data dari server setiap kali tanggal/jam/durasi diubah
+filterDate.addEventListener("change", function() { fetchAvailabilityAndRender(false); });
+filterTime.addEventListener("change", function() { fetchAvailabilityAndRender(false); });
+filterDuration.addEventListener("change", function() { fetchAvailabilityAndRender(false); });
 
-// Inisialisasi awal
-renderFloorPlan();
-
-window.addEventListener("storage", function(event) {
-    if (event.key === STORAGE_KEY || event.key === ADMIN_SPACES_KEY || event.key === null) {
-        renderFloorPlan();
+// Refresh otomatis saat tab browser dibuka kembali (sinkron dengan perubahan dari Admin Dashboard)
+document.addEventListener("visibilitychange", function() {
+    if (document.visibilityState === "visible") {
+        fetchAvailabilityAndRender(false);
     }
 });
+
+// Inisialisasi awal langsung dari backend Laravel
+fetchAvailabilityAndRender(false);

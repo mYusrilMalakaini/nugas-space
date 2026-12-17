@@ -3,6 +3,27 @@
 @section('title', 'Admin Dashboard (Manajemen Meja & Ruangan) - Urban Space')
 @section('body_class', "bg-slate-50 font-['Poppins'] text-slate-800 antialiased")
 
+@php
+    $totalUnits = $metrics['total'] ?? $allSpaces->count();
+    $availUnits = $metrics['available'] ?? 0;
+    $occUnits = $metrics['occupied'] ?? 0;
+    $maintUnits = $metrics['maintenance'] ?? 0;
+    $availPct = $totalUnits > 0 ? round(($availUnits / $totalUnits) * 100) : 0;
+    $occPct = $totalUnits > 0 ? round(($occUnits / $totalUnits) * 100) : 0;
+    $maintPct = $totalUnits > 0 ? round(($maintUnits / $totalUnits) * 100) : 0;
+    $maxRevenue = $metrics['max_hourly_revenue'] ?? 0;
+    $individualCount = $metrics['individual_count'] ?? 0;
+    $meetingCount = $metrics['meeting_count'] ?? 0;
+
+    $adminUser = auth()->user();
+    $adminEmail = $adminUser?->email ?? 'staff@urbanspace.test';
+    $adminName = trim($adminUser?->name ?? 'Admin');
+    $nameParts = preg_split('/\s+/', $adminName) ?: [];
+    $adminInitials = count($nameParts) >= 2
+        ? strtoupper(substr($nameParts[0], 0, 1) . substr($nameParts[1], 0, 1))
+        : strtoupper(substr($adminName, 0, 2));
+@endphp
+
 @section('content')
     <div class="flex min-h-screen">
 
@@ -42,7 +63,7 @@
                                     <i class="fa-solid fa-chair w-4 text-center text-slate-400"></i>
                                     <span>Meja &amp; Ruangan</span>
                                 </div>
-                                <span id="sidebarTotalBadge" class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">88</span>
+                                <span id="sidebarTotalBadge" class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">{{ $totalUnits }}</span>
                             </a>
                         </li>
                         <li>
@@ -66,9 +87,9 @@
                         Kategori Ruang
                     </p>
                     <ul class="ml-4 space-y-1 border-l-2 border-slate-100 pl-3 text-xs text-slate-500">
-                        <li><button type="button" onclick="setCategoryFilter('all')" class="py-1 font-medium hover:text-red-600">Semua Unit (88)</button></li>
-                        <li><button type="button" onclick="setCategoryFilter('Individual Desk')" class="py-1 hover:text-red-600">Individual Desk (85)</button></li>
-                        <li><button type="button" onclick="setCategoryFilter('Meeting Room')" class="py-1 hover:text-red-600">Meeting Room (3)</button></li>
+                        <li><button type="button" onclick="setCategoryFilter('all')" class="py-1 font-medium hover:text-red-600">Semua Unit ({{ $totalUnits }})</button></li>
+                        <li><button type="button" onclick="setCategoryFilter('Individual Desk')" class="py-1 hover:text-red-600">Individual Desk ({{ $individualCount }})</button></li>
+                        <li><button type="button" onclick="setCategoryFilter('Meeting Room')" class="py-1 hover:text-red-600">Meeting Room ({{ $meetingCount }})</button></li>
                     </ul>
                 </div>
             </div>
@@ -78,13 +99,12 @@
                 <form action="{{ route('logout') }}" method="POST">
                     @csrf
                     <button
-                    type="submit"
-                    
-                    class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-semibold text-red-600 transition hover:bg-red-50"
-                >
-                    <i class="fa-solid fa-arrow-right-from-bracket w-4 text-center"></i>
-                    <span>Logout Staff</span>
-                </button>
+                        type="submit"
+                        class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                    >
+                        <i class="fa-solid fa-arrow-right-from-bracket w-4 text-center"></i>
+                        <span>Logout Staff</span>
+                    </button>
                 </form>
             </div>
         </aside>
@@ -101,7 +121,7 @@
                             Manajemen Meja &amp; Ruangan
                         </h1>
                         <p class="text-[11px] text-slate-400">
-                            Kelola status ketersediaan, tarif per jam, dan fasilitas 88 unit fisik yang tersinkron langsung dengan denah.
+                            Kelola status ketersediaan, tarif per jam, dan fasilitas 88 unit fisik yang tersinkron langsung ke database &amp; denah.
                         </p>
                     </div>
                 </div>
@@ -117,10 +137,10 @@
 
                     <div class="flex items-center gap-3 border-l border-slate-200 pl-4">
                         <div class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">
-                            AD
+                            {{ $adminInitials }}
                         </div>
                         <div class="hidden text-left sm:block">
-                            <p id="adminEmailDisplay" class="text-xs font-bold text-slate-800">{{ auth()->user()->email }}</p>
+                            <p id="adminEmailDisplay" class="text-xs font-bold text-slate-800">{{ $adminEmail }}</p>
                             <p class="text-[10px] font-semibold text-red-600">Administrator</p>
                         </div>
                     </div>
@@ -128,6 +148,13 @@
             </header>
 
             <main class="mx-auto w-full max-w-7xl flex-1 p-6">
+                @if (session('success'))
+                    <div class="mb-5 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-700">
+                        <i class="fa-solid fa-circle-check"></i>
+                        <span>{{ session('success') }}</span>
+                    </div>
+                @endif
+
                 <!-- 4 Card Analitik -->
                 <section class="mb-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
@@ -138,7 +165,7 @@
                                 </div>
                                 <div>
                                     <p class="text-xs font-medium text-slate-400">Total Meja &amp; Ruang</p>
-                                    <p id="metricTotalUnits" class="text-lg font-extrabold text-slate-900">0 Unit</p>
+                                    <p id="metricTotalUnits" class="text-lg font-extrabold text-slate-900">{{ $totalUnits }} Unit</p>
                                 </div>
                             </div>
                             <span class="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">Denah Tetap</span>
@@ -166,10 +193,10 @@
                                 </div>
                                 <div>
                                     <p class="text-xs font-medium text-slate-400">Tersedia (Available)</p>
-                                    <p id="metricAvailableUnits" class="text-lg font-extrabold text-slate-900">0 Unit</p>
+                                    <p id="metricAvailableUnits" class="text-lg font-extrabold text-slate-900">{{ $availUnits }} Unit</p>
                                 </div>
                             </div>
-                            <span id="metricAvailablePct" class="text-sm font-extrabold text-emerald-600">0%</span>
+                            <span id="metricAvailablePct" class="text-sm font-extrabold text-emerald-600">{{ $availPct }}%</span>
                         </div>
                         <div class="mt-4 flex items-end justify-between border-t border-slate-100 pt-3">
                             <span class="text-[11px] text-slate-400">Siap dipesan mahasiswa</span>
@@ -190,10 +217,10 @@
                                 </div>
                                 <div>
                                     <p class="text-xs font-medium text-slate-400">Terisi / Digunakan</p>
-                                    <p id="metricOccupiedUnits" class="text-lg font-extrabold text-slate-900">0 Unit</p>
+                                    <p id="metricOccupiedUnits" class="text-lg font-extrabold text-slate-900">{{ $occUnits }} Unit</p>
                                 </div>
                             </div>
-                            <span id="metricOccupiedPct" class="text-sm font-extrabold text-red-600">0%</span>
+                            <span id="metricOccupiedPct" class="text-sm font-extrabold text-red-600">{{ $occPct }}%</span>
                         </div>
                         <div class="mt-4 flex items-end justify-between border-t border-slate-100 pt-3">
                             <span class="text-[11px] text-slate-400">Terkunci di denah</span>
@@ -214,10 +241,10 @@
                                 </div>
                                 <div>
                                     <p class="text-xs font-medium text-slate-400">Maintenance / Perbaikan</p>
-                                    <p id="metricMaintenanceUnits" class="text-lg font-extrabold text-slate-900">0 Unit</p>
+                                    <p id="metricMaintenanceUnits" class="text-lg font-extrabold text-slate-900">{{ $maintUnits }} Unit</p>
                                 </div>
                             </div>
-                            <span id="metricMaintenancePct" class="text-sm font-extrabold text-amber-600">0%</span>
+                            <span id="metricMaintenancePct" class="text-sm font-extrabold text-amber-600">{{ $maintPct }}%</span>
                         </div>
                         <div class="mt-4 flex items-end justify-between border-t border-slate-100 pt-3">
                             <span class="text-[11px] text-slate-400">Otomatis dinonaktifkan di denah</span>
@@ -244,7 +271,7 @@
                                 </p>
                             </div>
                             <span class="rounded-md bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-                                Sinkron ke Denah
+                                Database MySQL
                             </span>
                         </div>
 
@@ -258,20 +285,22 @@
                                 <i class="fa-solid fa-coins text-red-600"></i>
                             </div>
                             <p class="mt-1 text-xs text-slate-400">Total potensi pendapatan sewa maksimal per jam jika seluruh unit terisi:</p>
-                            <p id="metricMaxRevenuePerHour" class="mt-2 text-2xl font-extrabold text-red-600">IDR 0 / jam</p>
+                            <p id="metricMaxRevenuePerHour" class="mt-2 text-2xl font-extrabold text-red-600">
+                                IDR {{ number_format($maxRevenue, 0, ',', '.') }} / jam
+                            </p>
 
                             <div class="my-5 flex items-center justify-center gap-3 py-2">
                                 <div class="flex h-24 w-24 flex-col items-center justify-center rounded-full bg-slate-900 text-white shadow-md">
-                                    <span id="bubbleAvailPct" class="text-lg font-extrabold">0%</span>
+                                    <span id="bubbleAvailPct" class="text-lg font-extrabold">{{ $availPct }}%</span>
                                     <span class="text-[9px] uppercase tracking-wider text-slate-300">Tersedia</span>
                                 </div>
                                 <div class="flex flex-col gap-2">
                                     <div class="flex h-14 w-14 flex-col items-center justify-center rounded-full bg-red-600 text-white shadow">
-                                        <span id="bubbleOccPct" class="text-xs font-extrabold">0%</span>
+                                        <span id="bubbleOccPct" class="text-xs font-extrabold">{{ $occPct }}%</span>
                                         <span class="text-[8px]">Terisi</span>
                                     </div>
                                     <div class="flex h-12 w-12 flex-col items-center justify-center rounded-full bg-amber-500 text-white shadow">
-                                        <span id="bubbleMaintPct" class="text-[11px] font-extrabold">0%</span>
+                                        <span id="bubbleMaintPct" class="text-[11px] font-extrabold">{{ $maintPct }}%</span>
                                         <span class="text-[7px]">Maint</span>
                                     </div>
                                 </div>
@@ -281,8 +310,9 @@
                         <div class="border-t border-slate-100 pt-4">
                             <button
                                 type="button"
+                                id="btnSetAllAvailable"
                                 onclick="setAllAvailable()"
-                                class="w-full rounded-lg border border-slate-300 bg-slate-50 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-red-600 hover:bg-red-50 hover:text-red-600"
+                                class="w-full rounded-lg border border-slate-300 bg-slate-50 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-red-600 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-60"
                             >
                                 <i class="fa-solid fa-check-double mr-1.5"></i> Set Semua Unit "Tersedia"
                             </button>
@@ -295,10 +325,10 @@
                     <div class="flex flex-col justify-between gap-4 border-b border-slate-100 p-6 lg:flex-row lg:items-center">
                         <div>
                             <h2 class="text-base font-bold text-slate-900">
-                                Daftar Inventaris Meja &amp; Ruangan (88 Unit)
+                                Daftar Inventaris Meja &amp; Ruangan ({{ $totalUnits }} Unit)
                             </h2>
                             <p class="text-xs text-slate-400">
-                                Ubah status ketersediaan langsung, tarif sewa per jam, atau detail fasilitas unit pada denah.
+                                Ubah status ketersediaan langsung, tarif sewa per jam, atau detail fasilitas unit pada database.
                             </p>
                         </div>
 
@@ -308,6 +338,7 @@
                                 <input
                                     type="text"
                                     id="searchInput"
+                                    value="{{ request('search', '') }}"
                                     placeholder="Cari kode / nama (cth: M-12, MR-1)..."
                                     class="w-44 bg-transparent text-xs text-slate-800 outline-none sm:w-52"
                                 >
@@ -317,29 +348,29 @@
                                 id="filterFloor"
                                 class="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 outline-none focus:border-red-500 focus:bg-white"
                             >
-                                <option value="all">Semua Lantai</option>
-                                <option value="Lantai 1 - Non-Smoking">Lantai 1 - Non-Smoking</option>
-                                <option value="Lantai 2 - Non-Smoking">Lantai 2 - Non-Smoking</option>
-                                <option value="Lantai 2 - Smoking Indoor">Lantai 2 - Smoking Indoor</option>
+                                <option value="all" @selected(request('floor', 'all') === 'all')>Semua Lantai</option>
+                                <option value="Lantai 1 - Non-Smoking" @selected(request('floor') === 'Lantai 1 - Non-Smoking')>Lantai 1 - Non-Smoking</option>
+                                <option value="Lantai 2 - Non-Smoking" @selected(request('floor') === 'Lantai 2 - Non-Smoking')>Lantai 2 - Non-Smoking</option>
+                                <option value="Lantai 2 - Smoking Indoor" @selected(request('floor') === 'Lantai 2 - Smoking Indoor')>Lantai 2 - Smoking Indoor</option>
                             </select>
 
                             <select
                                 id="filterCategory"
                                 class="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 outline-none focus:border-red-500 focus:bg-white"
                             >
-                                <option value="all">Semua Kategori</option>
-                                <option value="Individual Desk">Individual Desk</option>
-                                <option value="Meeting Room">Meeting Room</option>
+                                <option value="all" @selected(request('category', 'all') === 'all')>Semua Kategori</option>
+                                <option value="Individual Desk" @selected(request('category') === 'Individual Desk')>Individual Desk</option>
+                                <option value="Meeting Room" @selected(request('category') === 'Meeting Room')>Meeting Room</option>
                             </select>
 
                             <select
                                 id="filterStatus"
                                 class="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 outline-none focus:border-red-500 focus:bg-white"
                             >
-                                <option value="all">Semua Status</option>
-                                <option value="available">Tersedia (Live)</option>
-                                <option value="occupied">Terisi (Occupied)</option>
-                                <option value="maintenance">Maintenance (Disable)</option>
+                                <option value="all" @selected(request('status', 'all') === 'all')>Semua Status</option>
+                                <option value="available" @selected(request('status') === 'available')>Tersedia (Live)</option>
+                                <option value="occupied" @selected(request('status') === 'occupied')>Terisi (Occupied)</option>
+                                <option value="maintenance" @selected(request('status') === 'maintenance')>Maintenance (Disable)</option>
                             </select>
                         </div>
                     </div>
@@ -367,8 +398,8 @@
                     </div>
 
                     <div class="flex flex-col justify-between gap-2 border-t border-slate-100 px-6 py-3.5 text-xs text-slate-400 sm:flex-row">
-                        <span id="inventoryCountLabel">Menampilkan 0 dari 88 unit</span>
-                        <span>Perubahan status dan tarif langsung tersinkron ke halaman Denah &amp; Reservasi.</span>
+                        <span id="inventoryCountLabel">Menampilkan {{ $totalUnits }} dari {{ $totalUnits }} unit</span>
+                        <span>Perubahan status dan tarif langsung tersimpan ke MySQL &amp; tersinkron ke Denah.</span>
                     </div>
                 </section>
             </main>
@@ -390,7 +421,7 @@
 
             <form id="spaceForm" class="space-y-4 p-6">
                 @csrf
-                <input type="hidden" id="editIndex" value="">
+                <input type="hidden" id="editSpaceId" value="">
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
@@ -449,8 +480,8 @@
                         class="rounded-lg border border-slate-300 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                         Batal
                     </button>
-                    <button type="submit"
-                        class="rounded-lg bg-red-600 px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-red-600/20 hover:bg-red-700">
+                    <button type="submit" id="saveEditBtn"
+                        class="rounded-lg bg-red-600 px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-red-600/20 hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60">
                         <i class="fa-solid fa-floppy-disk mr-1.5"></i> Simpan Perubahan
                     </button>
                 </div>
@@ -466,5 +497,14 @@
 @endsection
 
 @push('scripts')
+    <script>
+        window.ADMIN_DASHBOARD_CONFIG = {
+            spaces: @json($allSpaces->values()),
+            routes: {
+                spacesBase: @json(url('/admin/spaces')),
+                setAllAvailable: @json(route('admin.spaces.allAvailable')),
+            }
+        };
+    </script>
     <script src="{{ asset('assets/js/admin-dashboard.js') }}"></script>
 @endpush

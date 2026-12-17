@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
+// Bagian Edmund — Beranda & Autentikasi
 Route::get('/', [PageController::class, 'beranda'])
     ->name('beranda');
 
@@ -29,9 +30,14 @@ Route::post('/register', [AuthController::class, 'register'])
 Route::post('/logout', [AuthController::class, 'logout'])
     ->name('logout');
 
-Route::get('/fasilitas', [SpaceController::class, 'fasilitas'])
+// Bagian Jiwa — Katalog & Cek Ketersediaan Denah
+Route::get('/fasilitas', [SpaceController::class, 'index'])
     ->name('fasilitas');
 
+Route::get('/fasilitas/availability', [SpaceController::class, 'availability'])
+    ->name('fasilitas.availability');
+
+// Bagian Ulil & Irfan — Reservasi & Konfirmasi
 Route::get('/reservasi', [BookingController::class, 'reservasi'])
     ->name('reservasi');
 
@@ -60,13 +66,18 @@ Route::middleware('auth')->group(function () {
 
 });
 
-
 /*
 |--------------------------------------------------------------------------
 | Admin / Staff Routes
 |--------------------------------------------------------------------------
 */
 
+<<<<<<< HEAD
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(function () {
+    // Bagian Jiwa — Dashboard Inventaris, Denah Admin, & Update Data Ruang
+    Route::get('/dashboard', [AdminController::class, 'dashboard'])
+        ->name('dashboard');
+=======
 Route::prefix('admin')
     ->name('admin.')
     ->middleware(['auth', 'staff'])
@@ -74,15 +85,31 @@ Route::prefix('admin')
 
         Route::get('/dashboard', [AdminController::class, 'dashboard'])
             ->name('dashboard');
+>>>>>>> origin/develop
 
         Route::get('/denah', [AdminController::class, 'denah'])
             ->name('denah');
 
+<<<<<<< HEAD
+    Route::put('/spaces/{space}', [AdminController::class, 'updateSpace'])
+        ->name('spaces.update');
+
+    Route::patch('/spaces/{space}/status', [AdminController::class, 'updateSpaceStatus'])
+        ->name('spaces.status');
+
+    Route::post('/spaces/set-all-available', [AdminController::class, 'setAllAvailable'])
+        ->name('spaces.allAvailable');
+
+    // Bagian Ulil — Manajemen Transaksi
+    Route::get('/transaksi', [AdminController::class, 'transaksi'])
+        ->name('transaksi');
+});
+=======
         Route::get('/transaksi', [AdminController::class, 'transaksi'])
             ->name('transaksi');
 
     });
-
+>>>>>>> origin/develop
 
 /*
 |--------------------------------------------------------------------------

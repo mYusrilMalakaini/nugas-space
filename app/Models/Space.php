@@ -8,13 +8,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Space extends Model
 {
     protected $fillable = [
+        'unit_id',
+        'code',
         'name',
-        'type',
+        'category',
         'floor',
-        'price_per_hour',
-        'capacity',
+        'price',
         'status',
-        'description',
+        'facilities',
     ];
 
     public function bookings(): HasMany
