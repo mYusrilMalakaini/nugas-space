@@ -58,9 +58,9 @@
                         <a href="{{ route('admin.dashboard') }}" class="inline-flex items-center rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-red-300 hover:text-red-600">
                             <i class="fa-solid fa-gauge-high mr-2"></i>Dashboard Admin
                         </a>
-                        <button id="exportCsv" class="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-red-300 hover:text-red-600">
+                        <a id="exportCsv" href="{{ route('admin.transaksi.export') }}" class="inline-flex items-center rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-red-300 hover:text-red-600">
                             <i class="fa-solid fa-file-csv mr-2"></i>Export CSV
-                        </button>
+                        </a>
                         <button id="refreshButton" class="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700">
                             <i class="fa-solid fa-rotate mr-2"></i>Refresh
                         </button>
@@ -159,8 +159,14 @@
                         <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
                             <div><h2 class="font-bold">Daftar Transaksi Reservasi</h2><p class="mt-1 text-xs text-slate-400">Verifikasi pembayaran dan pantau status setiap pemesanan.</p></div>
                             <div class="flex flex-col gap-2 sm:flex-row">
-                                <div class="relative"><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400"></i><input id="searchInput" type="search" placeholder="Cari nama / ID..." class="w-full rounded-lg border border-slate-200 py-2.5 pl-9 pr-3 text-xs outline-none focus:border-red-400 sm:w-52"></div>
-                                <select id="statusFilter" class="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-red-400"><option value="all">Semua status</option><option value="Menunggu pembayaran">Menunggu pembayaran</option><option value="Menunggu verifikasi">Menunggu verifikasi</option><option value="Terverifikasi">Terverifikasi</option></select>
+                                <div class="relative"><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400"></i><input id="searchInput" type="search" placeholder="Cari nama / email / kode..." class="w-full rounded-lg border border-slate-200 py-2.5 pl-9 pr-3 text-xs outline-none focus:border-red-400 sm:w-56"></div>
+                                <select id="statusFilter" class="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-red-400">
+                                    <option value="all">Semua status</option>
+                                    <option value="pending_payment">Menunggu pembayaran</option>
+                                    <option value="waiting_verification">Menunggu verifikasi</option>
+                                    <option value="verified">Terverifikasi</option>
+                                    <option value="cancelled">Dibatalkan</option>
+                                </select>
                             </div>
                         </div>
                     </div>
@@ -174,7 +180,7 @@
                             </tbody>
                         </table>
                     </div>
-                    <div class="flex flex-col justify-between gap-2 border-t border-slate-100 px-5 py-4 text-xs text-slate-400 sm:flex-row"><span id="tableCount">Menampilkan 0 transaksi</span><span>Dirender dengan Laravel Blade &amp; siap dihubungkan ke Eloquent ORM.</span></div>
+                    <div class="flex flex-col justify-between gap-2 border-t border-slate-100 px-5 py-4 text-xs text-slate-400 sm:flex-row"><span id="tableCount">Menampilkan 0 transaksi</span><span>Terhubung langsung ke database MySQL (Eloquent ORM).</span></div>
                 </section>
             </div>
         </main>
@@ -182,5 +188,14 @@
 @endsection
 
 @push('scripts')
+    <script>
+        window.ADMIN_TRANSAKSI_DATA = {
+            transactions: @json($transactions ?? []),
+            spaces: @json($spaces ?? []),
+            listUrl: @json(route('admin.transaksi')),
+            verifyUrlTemplate: @json(url('/admin/transaksi/__ID__/verify')),
+            cancelUrlTemplate: @json(url('/admin/transaksi/__ID__/cancel'))
+        };
+    </script>
     <script src="{{ asset('assets/js/admin-transaksi.js') }}" defer></script>
 @endpush

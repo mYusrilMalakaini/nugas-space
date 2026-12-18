@@ -41,6 +41,11 @@ Route::get('/fasilitas/availability', [SpaceController::class, 'availability'])
 Route::get('/reservasi', [BookingController::class, 'reservasi'])
     ->name('reservasi');
 
+Route::post('/reservasi', [BookingController::class, 'store'])
+    ->name('reservasi.store');
+
+Route::patch('/reservasi/{booking:booking_code}/pay', [BookingController::class, 'simulatePay'])
+    ->name('reservasi.pay');
 
 /*
 |--------------------------------------------------------------------------
@@ -92,6 +97,15 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     // Bagian Yusril — Manajemen Transaksi
     Route::get('/transaksi', [AdminController::class, 'transaksi'])
         ->name('transaksi');
+
+    Route::patch('/transaksi/{booking}/verify', [AdminController::class, 'verifyTransaction'])
+        ->name('transaksi.verify');
+
+    Route::patch('/transaksi/{booking}/cancel', [AdminController::class, 'cancelTransaction'])
+        ->name('transaksi.cancel');
+
+    Route::get('/transaksi/export', [AdminController::class, 'exportCsv'])
+        ->name('transaksi.export');
 });
 
 /*

@@ -40,13 +40,17 @@
                     <div class="grid gap-5 sm:grid-cols-2">
                         <div>
                             <label for="customerName" class="mb-2 block text-xs font-semibold text-slate-600">Nama pemesan</label>
-                            <input id="customerName" type="text" required placeholder="Masukkan nama lengkap"
+                            <input id="customerName" name="customer_name" type="text" required
+                                value="{{ request('name', auth()->user()?->name) }}"
+                                placeholder="Masukkan nama lengkap"
                                 class="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100">
                         </div>
 
                         <div>
-                            <label for="customerPhone" class="mb-2 block text-xs font-semibold text-slate-600">Nomor WhatsApp</label>
-                            <input id="customerPhone" type="tel" required placeholder="Contoh: 081234567890"
+                            <label for="customerEmail" class="mb-2 block text-xs font-semibold text-slate-600">Alamat Email</label>
+                            <input id="customerEmail" name="customer_email" type="email" required
+                                value="{{ auth()->user()?->email }}"
+                                placeholder="Contoh: mahasiswa@urbanspace.com"
                                 class="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100">
                         </div>
                     </div>
@@ -196,7 +200,7 @@
                         </div>
                     </div>
 
-                    <button type="submit"
+                    <button id="submitBookingButton" type="submit"
                         class="w-full rounded-lg bg-red-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-red-600/20 transition hover:bg-red-700 active:scale-[0.99]">
                         Buat Reservasi <i class="fa-solid fa-arrow-right ml-2"></i>
                     </button>
@@ -314,7 +318,7 @@
                         Simulasikan pembayaran berhasil
                     </button>
 
-                    <a href="{{ route('konfirmasi') }}" class="inline-flex items-center rounded-lg bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800">
+                    <a id="viewInvoiceLink" href="{{ route('konfirmasi') }}" class="inline-flex items-center rounded-lg bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800">
                         Lihat Invoice &amp; Riwayat <i class="fa-solid fa-arrow-right ml-2 text-xs"></i>
                     </a>
                 </div>
@@ -328,5 +332,23 @@
 @endsection
 
 @push('scripts')
+    <script>
+        window.RESERVASI_DATA = {
+            storeUrl: @json(route('reservasi.store')),
+            payUrlTemplate: @json(url('/reservasi/__CODE__/pay')),
+            konfirmasiUrl: @json(route('konfirmasi')),
+            isAuthenticated: @json(auth()->check()),
+            userPoints: @json($userPoints ?? 0),
+            userEmail: @json(auth()->user()?->email),
+            selectedSpace: @json($selectedSpace),
+            queryParams: {
+                unit_id: @json(request('unit_id')),
+                date: @json(request('date')),
+                start_time: @json(request('start_time')),
+                duration: @json(request('duration')),
+                name: @json(request('name')),
+            }
+        };
+    </script>
     <script src="{{ asset('assets/js/reservasi.js') }}"></script>
 @endpush
