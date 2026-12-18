@@ -4,21 +4,23 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnsureUserIsStaff
 {
+    /**
+     * Handle an incoming request.
+     */
     public function handle(Request $request, Closure $next): Response
     {
-        if (!Auth::check()) {
-            return redirect()
-                ->route('login')
-                ->with('error', 'Silakan login terlebih dahulu.');
+        // Pastikan pengguna sudah login
+        if (!auth()->check()) {
+            return redirect()->route('login');
         }
 
-        if (Auth::user()->role !== 'staff') {
-            abort(403, 'Halaman ini hanya dapat diakses oleh Staff.');
+        // Pastikan pengguna memiliki role staff
+        if (auth()->user()->role !== 'staff') {
+            abort(403, 'Anda tidak memiliki akses ke halaman ini.');
         }
 
         return $next($request);

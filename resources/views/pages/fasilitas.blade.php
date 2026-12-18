@@ -99,6 +99,7 @@
                     <input
                         type="text"
                         id="customerName"
+                        value="{{ auth()->user()->name ?? '' }}"
                         required
                         placeholder="Masukkan nama lengkapmu..."
                         class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-red-500"

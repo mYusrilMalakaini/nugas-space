@@ -7,6 +7,16 @@
     <link rel="stylesheet" href="{{ asset('assets/css/Fasilitas.css') }}">
 @endpush
 
+@php
+    $adminUser = auth()->user();
+    $adminEmail = $adminUser?->email ?? 'staff@urbanspace.test';
+    $adminName = trim($adminUser?->name ?? 'Admin');
+    $nameParts = preg_split('/\s+/', $adminName) ?: [];
+    $adminInitials = count($nameParts) >= 2
+        ? strtoupper(substr($nameParts[0], 0, 1) . substr($nameParts[1], 0, 1))
+        : strtoupper(substr($adminName, 0, 2));
+@endphp
+
 @section('content')
     <div class="flex min-h-screen">
 
@@ -106,10 +116,10 @@
 
                     <div class="flex items-center gap-3 border-l border-slate-200 pl-4">
                         <div class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">
-                            AD
+                            {{ $adminInitials }}
                         </div>
                         <div class="hidden text-left sm:block">
-                            <p id="adminEmailDisplay" class="text-xs font-bold text-slate-800">staff@Urban.space</p>
+                            <p id="adminEmailDisplay" class="text-xs font-bold text-slate-800">{{ $adminEmail }}</p>
                             <p class="text-[10px] font-semibold text-red-600">Administrator</p>
                         </div>
                     </div>
@@ -148,6 +158,10 @@
                     <div class="flex items-center justify-between">
                         <span class="text-slate-500">Jadwal Dicek:</span>
                         <span id="adminModalSchedule" class="font-semibold text-slate-800">-</span>
+                    </div>
+                    <div class="flex items-start justify-between gap-4">
+                        <span class="shrink-0 text-slate-500">Fasilitas:</span>
+                        <span id="adminModalFacilities" class="text-right font-medium text-slate-700">-</span>
                     </div>
                     <div class="flex items-center justify-between border-t border-slate-200 pt-2.5">
                         <span class="text-slate-500">Status:</span>
@@ -192,12 +206,6 @@
     <script src="{{ asset('assets/js/fasilitas.js') }}"></script>
     <script>
         (function () {
-            const loggedEmail = @json(auth()->user()->email);
-            if (loggedEmail) {
-                const emailEl = document.getElementById("adminEmailDisplay");
-                if (emailEl) emailEl.textContent = loggedEmail;
-            }
-
             const sidebar = document.getElementById("sidebar");
             const openBtn = document.getElementById("openSidebarBtn");
             const closeBtn = document.getElementById("closeSidebarBtn");

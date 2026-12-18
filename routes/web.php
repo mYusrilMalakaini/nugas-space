@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BookingConfirmationController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookingController;
@@ -13,33 +14,62 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
+// Bagian Edmund — Beranda & Autentikasi
 Route::get('/', [PageController::class, 'beranda'])
     ->name('beranda');
 
 Route::get('/login', [AuthController::class, 'showLogin'])
     ->name('login');
 
-// Login
 Route::post('/login', [AuthController::class, 'login'])
     ->name('login.process');
 
-// Sign Up / Register
 Route::post('/register', [AuthController::class, 'register'])
     ->name('register');
 
-// Logout
 Route::post('/logout', [AuthController::class, 'logout'])
     ->name('logout');
 
-Route::get('/fasilitas', [SpaceController::class, 'fasilitas'])
+// Bagian Jiwa — Katalog & Cek Ketersediaan Denah
+Route::get('/fasilitas', [SpaceController::class, 'index'])
     ->name('fasilitas');
 
-Route::get('/reservasi', [BookingController::class, 'reservasi'])
-    ->name('reservasi');
+Route::get('/fasilitas/availability', [SpaceController::class, 'availability'])
+    ->name('fasilitas.availability');
 
-Route::get('/konfirmasi', [BookingController::class, 'konfirmasi'])
-    ->name('konfirmasi');
+/*
+|--------------------------------------------------------------------------
+| Customer Authenticated Routes (Wajib Login)
+|--------------------------------------------------------------------------
+*/
 
+Route::middleware('auth')->group(function () {
+
+    // Bagian Yusril — Reservasi & Pembayaran (Wajib Login)
+    Route::get('/reservasi', [BookingController::class, 'reservasi'])
+        ->name('reservasi');
+
+    Route::post('/reservasi', [BookingController::class, 'store'])
+        ->name('reservasi.store');
+
+    Route::patch('/reservasi/{booking:booking_code}/pay', [BookingController::class, 'simulatePay'])
+        ->name('reservasi.pay');
+
+    // Bagian Irfan — Halaman konfirmasi, invoice, riwayat & notifikasi
+    Route::get('/konfirmasi', [BookingConfirmationController::class, 'index'])
+        ->name('konfirmasi');
+
+    // Riwayat booking
+    Route::get('/riwayat-booking', [BookingConfirmationController::class, 'history'])
+        ->name('booking.history');
+
+    // Tandai semua notifikasi sudah dibaca
+    Route::patch(
+        '/konfirmasi/notifications/read-all',
+        [BookingConfirmationController::class, 'readAllNotifications']
+    )->name('notifications.readAll');
+
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -48,18 +78,35 @@ Route::get('/konfirmasi', [BookingController::class, 'konfirmasi'])
 */
 
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(function () {
-
+    // Bagian Jiwa — Dashboard Inventaris, Denah Admin, & Update Data Ruang
     Route::get('/dashboard', [AdminController::class, 'dashboard'])
         ->name('dashboard');
 
     Route::get('/denah', [AdminController::class, 'denah'])
         ->name('denah');
 
+    Route::put('/spaces/{space}', [AdminController::class, 'updateSpace'])
+        ->name('spaces.update');
+
+    Route::patch('/spaces/{space}/status', [AdminController::class, 'updateSpaceStatus'])
+        ->name('spaces.status');
+
+    Route::post('/spaces/set-all-available', [AdminController::class, 'setAllAvailable'])
+        ->name('spaces.allAvailable');
+
+    // Bagian Yusril — Manajemen Transaksi
     Route::get('/transaksi', [AdminController::class, 'transaksi'])
         ->name('transaksi');
 
-});
+    Route::patch('/transaksi/{booking}/verify', [AdminController::class, 'verifyTransaction'])
+        ->name('transaksi.verify');
 
+    Route::patch('/transaksi/{booking}/cancel', [AdminController::class, 'cancelTransaction'])
+        ->name('transaksi.cancel');
+
+    Route::get('/transaksi/export', [AdminController::class, 'exportCsv'])
+        ->name('transaksi.export');
+});
 
 /*
 |--------------------------------------------------------------------------

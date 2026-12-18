@@ -7,10 +7,12 @@ const noncashOptions = document.getElementById("noncashOptions");
 const paymentProvider = document.getElementById("paymentProvider");
 const bookingResult = document.getElementById("bookingResult");
 const simulatePaymentButton = document.getElementById("simulatePaymentButton");
+const submitBookingButton = document.getElementById("submitBookingButton");
+const viewInvoiceLink = document.getElementById("viewInvoiceLink");
 
-const STORAGE_KEY = "UrbanSpaceTransactions";
-const ADMIN_SPACES_KEY = "Urban_admin_spaces_v3";
-const POINTS_KEY = "UrbanSpaceRewardPoints";
+const serverConfig = window.RESERVASI_DATA || {};
+const csrfToken =
+    document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
 
 const POINT_VALUE = 50;
 const CASHBACK_RATE = 0.10;
@@ -20,39 +22,8 @@ const spaceNames = {
     meeting: "Meeting Room"
 };
 
-// ==========================================
-// LOCAL STORAGE
-// ==========================================
-
-function readJSON(key, fallback) {
-    try {
-        const value = JSON.parse(localStorage.getItem(key));
-        return value === null ? fallback : value;
-    } catch (error) {
-        return fallback;
-    }
-}
-
-function getTransactions() {
-    const transactions = readJSON(STORAGE_KEY, []);
-    return Array.isArray(transactions) ? transactions : [];
-}
-
-function saveTransactions(transactions) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
-}
-
-function getRewardPoints() {
-    const points = Number(localStorage.getItem(POINTS_KEY));
-    return Number.isFinite(points) ? Math.max(0, Math.floor(points)) : 0;
-}
-
-function saveRewardPoints(points) {
-    localStorage.setItem(
-        POINTS_KEY,
-        String(Math.max(0, Math.floor(points)))
-    );
-}
+let serverPointsBalance = Math.max(0, Math.floor(Number(serverConfig.userPoints || 0)));
+let activeBookingCode = null;
 
 function rupiah(amount) {
     return new Intl.NumberFormat("id-ID", {
@@ -62,22 +33,37 @@ function rupiah(amount) {
     }).format(amount);
 }
 
+function getRewardPoints() {
+    return serverPointsBalance;
+}
+
 // ==========================================
-// PILIHAN MEJA
+// PILIHAN MEJA DARI BACKEND / QUERY DENAH
 // ==========================================
 
-let selectedDesk = readJSON("UrbanSpaceSelectedDesk", null);
 let pendingBooking = null;
-
 try {
-    pendingBooking = JSON.parse(
-        sessionStorage.getItem("UrbanPendingBooking") || "null"
-    );
+    pendingBooking = JSON.parse(sessionStorage.getItem("UrbanPendingBooking") || "null");
 } catch (error) {
     pendingBooking = null;
 }
 
-const deskSelection = selectedDesk || pendingBooking;
+const queryParams = serverConfig.queryParams || {};
+const serverSelectedSpace = serverConfig.selectedSpace || null;
+
+const deskSelection = (serverSelectedSpace || queryParams.unit_id)
+    ? {
+        unitId: serverSelectedSpace ? serverSelectedSpace.unit_id : queryParams.unit_id,
+        name: queryParams.name || (pendingBooking ? pendingBooking.name : null),
+        date: queryParams.date || (pendingBooking ? pendingBooking.date : null),
+        time: queryParams.start_time || (pendingBooking ? pendingBooking.time : null),
+        duration: queryParams.duration || (pendingBooking ? pendingBooking.duration : null),
+        spaceKey: serverSelectedSpace
+            ? (serverSelectedSpace.category === "Meeting Room" ? "meeting" : "individual")
+            : (String(queryParams.unit_id || "").toUpperCase().startsWith("MR-") ? "meeting" : "individual"),
+        customPrice: serverSelectedSpace ? Number(serverSelectedSpace.price) : null
+    }
+    : pendingBooking;
 
 const selectedUnitId = deskSelection
     ? (deskSelection.deskNumber ?? deskSelection.unitId ?? null)
@@ -85,15 +71,16 @@ const selectedUnitId = deskSelection
 
 const isSelectedMeeting = Boolean(
     (deskSelection && deskSelection.spaceKey === "meeting") ||
-    (
-        selectedUnitId !== null &&
-        String(selectedUnitId).toUpperCase().startsWith("MR-")
-    )
+    (selectedUnitId !== null && String(selectedUnitId).toUpperCase().startsWith("MR-"))
 );
 
 function getSelectedSpaceLabel() {
     if (selectedUnitId === null) {
-        return spaceNames[spaceType.value] || "Individual Desk";
+        return (spaceNames[spaceType.value] || "Individual Desk") + " (Otomatis pilih unit kosong)";
+    }
+
+    if (serverSelectedSpace && serverSelectedSpace.name) {
+        return serverSelectedSpace.name + " (" + serverSelectedSpace.code + ")";
     }
 
     if (isSelectedMeeting) {
@@ -103,41 +90,20 @@ function getSelectedSpaceLabel() {
     return "Individual Desk - Meja #" + selectedUnitId;
 }
 
-function getAdminUnit(unitId) {
-    if (unitId === null || unitId === undefined) return null;
-
-    const list = readJSON(ADMIN_SPACES_KEY, []);
-
-    if (!Array.isArray(list)) return null;
-
-    const target = String(unitId).toUpperCase();
-
-    return list.find(function(item) {
-        return item &&
-            String(item.unitId || "").toUpperCase() === target;
-    }) || null;
-}
-
 function getSelectedPrice() {
-    if (selectedUnitId !== null) {
-        const adminUnit = getAdminUnit(selectedUnitId);
-
-        if (adminUnit && Number(adminUnit.price) > 0) {
-            return Number(adminUnit.price);
-        }
-
-        if (deskSelection && Number(deskSelection.customPrice) > 0) {
-            return Number(deskSelection.customPrice);
-        }
+    if (serverSelectedSpace && Number(serverSelectedSpace.price) > 0) {
+        return Number(serverSelectedSpace.price);
     }
 
-    return Number(
-        spaceType.options[spaceType.selectedIndex].dataset.price
-    );
+    if (deskSelection && Number(deskSelection.customPrice) > 0) {
+        return Number(deskSelection.customPrice);
+    }
+
+    return Number(spaceType.options[spaceType.selectedIndex].dataset.price);
 }
 
 // ==========================================
-// SISTEM REWARDS
+// SISTEM REWARDS (TERHUBUNG KE MYSQL USERS.POINTS)
 // ==========================================
 
 const availablePoints = document.getElementById("availablePoints");
@@ -152,16 +118,15 @@ let currentDiscount = 0;
 let currentTotal = 0;
 
 function updateAvailablePoints() {
-    availablePoints.textContent = getRewardPoints().toLocaleString("id-ID");
-
-    redeemPointsInput.max = getRewardPoints();
+    const balance = getRewardPoints();
+    availablePoints.textContent = balance.toLocaleString("id-ID");
+    redeemPointsInput.max = balance;
 }
 
 function calculateReward() {
     currentSubtotal = getSelectedPrice() * Number(durationInput.value);
 
     const balance = getRewardPoints();
-
     let requestedPoints = 0;
 
     if (usePointsCheckbox.checked) {
@@ -171,24 +136,11 @@ function calculateReward() {
         );
     }
 
-    // Maksimal diskon tidak boleh melebihi subtotal.
-    const maximumPoints = Math.ceil(currentSubtotal / POINT_VALUE);
+    const maximumPoints = Math.floor(currentSubtotal / POINT_VALUE);
 
-    currentRedeemedPoints = Math.min(
-        requestedPoints,
-        balance,
-        maximumPoints
-    );
-
-    currentDiscount = Math.min(
-        currentRedeemedPoints * POINT_VALUE,
-        currentSubtotal
-    );
-
-    currentTotal = Math.max(
-        0,
-        currentSubtotal - currentDiscount
-    );
+    currentRedeemedPoints = Math.min(requestedPoints, balance, maximumPoints);
+    currentDiscount = Math.min(currentRedeemedPoints * POINT_VALUE, currentSubtotal);
+    currentTotal = Math.max(0, currentSubtotal - currentDiscount);
 
     redeemPointsInput.value = currentRedeemedPoints;
 
@@ -205,60 +157,49 @@ function updateRewardSummary() {
 
     updateAvailablePoints();
 
-    redeemControls.classList.toggle(
-        "hidden",
-        !usePointsCheckbox.checked
-    );
+    if (balance <= 0 || !serverConfig.isAuthenticated) {
+        usePointsCheckbox.checked = false;
+        usePointsCheckbox.disabled = balance <= 0;
+        redeemPointsInput.value = 0;
+        redeemPointsInput.disabled = true;
+    } else {
+        usePointsCheckbox.disabled = false;
+        redeemPointsInput.disabled = false;
+    }
+
+    redeemControls.classList.toggle("hidden", !usePointsCheckbox.checked);
 
     const reward = calculateReward();
 
     document.getElementById("summaryPoints").textContent =
         reward.pointsUsed.toLocaleString("id-ID") + " Poin";
-
     document.getElementById("summaryDiscount").textContent =
         "- " + rupiah(reward.discount);
-
     document.getElementById("summarySubtotal").textContent =
         rupiah(reward.subtotal);
-
     document.getElementById("totalPrice").textContent =
         rupiah(reward.total);
 
-    // Cashback 10% dikonversi ke poin.
     const estimatedPoints = Math.floor(
         (reward.subtotal * CASHBACK_RATE) / POINT_VALUE
     );
-
     document.getElementById("estimatedEarnPoints").textContent =
         estimatedPoints.toLocaleString("id-ID");
-
-    if (balance <= 0) {
-        usePointsCheckbox.checked = false;
-        redeemPointsInput.value = 0;
-        redeemPointsInput.disabled = true;
-    } else {
-        redeemPointsInput.disabled = false;
-    }
 }
 
-usePointsCheckbox.addEventListener("change", function() {
+usePointsCheckbox.addEventListener("change", function () {
     if (!this.checked) {
         redeemPointsInput.value = 0;
     }
-
     updateRewardSummary();
 });
 
-redeemPointsInput.addEventListener("input", function() {
-    updateRewardSummary();
-});
+redeemPointsInput.addEventListener("input", updateRewardSummary);
 
-useAllPointsButton.addEventListener("click", function() {
+useAllPointsButton.addEventListener("click", function () {
     const balance = getRewardPoints();
-    const maximumPoints = Math.ceil(currentSubtotal / POINT_VALUE);
-
+    const maximumPoints = Math.floor(currentSubtotal / POINT_VALUE);
     redeemPointsInput.value = Math.min(balance, maximumPoints);
-
     updateRewardSummary();
 });
 
@@ -266,14 +207,9 @@ function updateSummary() {
     const price = getSelectedPrice();
     const duration = Number(durationInput.value);
 
-    document.getElementById("summarySpace").textContent =
-        getSelectedSpaceLabel();
-
-    document.getElementById("summaryPrice").textContent =
-        rupiah(price);
-
-    document.getElementById("summaryDuration").textContent =
-        duration + " jam";
+    document.getElementById("summarySpace").textContent = getSelectedSpaceLabel();
+    document.getElementById("summaryPrice").textContent = rupiah(price);
+    document.getElementById("summaryDuration").textContent = duration + " jam";
 
     updateRewardSummary();
 }
@@ -287,14 +223,10 @@ function updatePaymentView() {
         'input[name="paymentMethod"]:checked'
     ).value;
 
-    noncashOptions.classList.toggle(
-        "hidden",
-        selectedMethod !== "noncash"
-    );
+    noncashOptions.classList.toggle("hidden", selectedMethod !== "noncash");
 
-    document.querySelectorAll(".payment-option").forEach(function(option) {
+    document.querySelectorAll(".payment-option").forEach(function (option) {
         const radio = option.querySelector("input");
-
         option.classList.toggle("border-red-500", radio.checked);
         option.classList.toggle("bg-red-50", radio.checked);
         option.classList.toggle("border-slate-200", !radio.checked);
@@ -302,12 +234,11 @@ function updatePaymentView() {
 }
 
 // ==========================================
-// TANGGAL DAN PILIHAN MEJA
+// TANGGAL DAN PILIHAN MEJA AWAL
 // ==========================================
 
 function setTodayAsMinimum() {
     const now = new Date();
-
     const today = new Date(
         now.getTime() - now.getTimezoneOffset() * 60000
     ).toISOString().split("T")[0];
@@ -315,14 +246,13 @@ function setTodayAsMinimum() {
     bookingDate.min = today;
 
     const selectedDate = deskSelection?.date;
-
-    bookingDate.value = (
-        selectedDate && selectedDate >= today
-    ) ? selectedDate : today;
+    bookingDate.value = (selectedDate && selectedDate >= today) ? selectedDate : today;
 
     if (deskSelection) {
         spaceType.value = isSelectedMeeting ? "meeting" : "individual";
-        spaceType.disabled = true;
+        if (selectedUnitId !== null) {
+            spaceType.disabled = true;
+        }
 
         if (deskSelection.time) {
             startTime.value = deskSelection.time;
@@ -333,8 +263,7 @@ function setTodayAsMinimum() {
         }
 
         const customerName = document.getElementById("customerName");
-
-        if (deskSelection.name) {
+        if (deskSelection.name && customerName && !customerName.value) {
             customerName.value = deskSelection.name;
         }
 
@@ -343,7 +272,6 @@ function setTodayAsMinimum() {
 
         if (selectedNotice && selectedSummary && selectedUnitId !== null) {
             selectedNotice.classList.remove("hidden");
-
             selectedSummary.textContent =
                 getSelectedSpaceLabel() +
                 (bookingDate.value ? " • " + bookingDate.value : "") +
@@ -356,94 +284,35 @@ function setTodayAsMinimum() {
     durationInput.disabled = false;
 }
 
-// ==========================================
-// CEK KONFLIK RESERVASI
-// ==========================================
-
-function hasBookingConflict(unitId, date, time, duration, transactions) {
-    const requestedStart =
-        Number(time.slice(0, 2)) * 60 +
-        Number(time.slice(3, 5));
-
-    const requestedEnd = requestedStart + duration * 60;
-
-    return transactions.some(function(item) {
-        if (
-            String(item.unitId || "").toUpperCase() !==
-                String(unitId).toUpperCase() ||
-            item.date !== date ||
-            item.status === "Dibatalkan"
-        ) {
-            return false;
-        }
-
-        const existingTime = String(item.time || "00:00");
-
-        const existingStart =
-            Number(existingTime.slice(0, 2)) * 60 +
-            Number(existingTime.slice(3, 5));
-
-        const existingEnd =
-            existingStart + Number(item.duration || 0) * 60;
-
-        return (
-            requestedStart < existingEnd &&
-            existingStart < requestedEnd
-        );
-    });
-}
-
-// ==========================================
-// EVENT LISTENER
-// ==========================================
-
 spaceType.addEventListener("change", updateSummary);
-
 durationInput.addEventListener("change", updateSummary);
-
-document.querySelectorAll(
-    'input[name="paymentMethod"]'
-).forEach(function(radio) {
+document.querySelectorAll('input[name="paymentMethod"]').forEach(function (radio) {
     radio.addEventListener("change", updatePaymentView);
 });
 
 // ==========================================
-// BUAT RESERVASI
+// SUBMIT RESERVASI KE BACKEND MYSQL (POST /reservasi)
 // ==========================================
 
-bookingForm.addEventListener("submit", function(event) {
+bookingForm.addEventListener("submit", async function (event) {
     event.preventDefault();
 
     const name = document.getElementById("customerName").value.trim();
-    const phone = document.getElementById("customerPhone").value.trim();
-
+    const email = document.getElementById("customerEmail").value.trim();
     const date = bookingDate.value;
     const time = startTime.value;
     const duration = Number(durationInput.value);
-
-    const method = document.querySelector(
-        'input[name="paymentMethod"]:checked'
-    ).value;
-
-    const provider = method === "cash"
-        ? "Cash (bayar di lokasi)"
-        : paymentProvider.value;
-
-    const price = getSelectedPrice();
+    const method = document.querySelector('input[name="paymentMethod"]:checked').value;
+    const provider = method === "cash" ? "Cash (bayar di lokasi)" : paymentProvider.value;
     const reward = calculateReward();
 
-    const subtotal = price * duration;
-    const pointsUsed = reward.pointsUsed;
-    const discount = reward.discount;
-    const total = reward.total;
-
-    if (!name || !phone || !date || !time) {
+    if (!name || !email || !date || !time) {
         alert("Mohon lengkapi semua data reservasi.");
         return;
     }
 
-    if (!/^[0-9+()\-\s]{9,20}$/.test(phone)) {
-        alert("Nomor WhatsApp tidak valid.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        alert("Format alamat email tidak valid.");
         return;
     }
 
@@ -453,256 +322,157 @@ bookingForm.addEventListener("submit", function(event) {
     }
 
     const startDateTime = new Date(date + "T" + time + ":00");
-
     if (startDateTime < new Date()) {
         alert("Tanggal dan jam reservasi tidak boleh berada di waktu yang sudah lewat.");
         return;
     }
 
-    const endHour =
-        Number(time.slice(0, 2)) +
-        Number(time.slice(3, 5)) / 60 +
-        duration;
-
+    const endHour = Number(time.slice(0, 2)) + Number(time.slice(3, 5)) / 60 + duration;
     if (endHour > 17) {
         alert("Durasi reservasi melewati jam operasional (maksimal sampai pukul 17.00 WIB).");
         return;
     }
 
-    const adminUnit = getAdminUnit(selectedUnitId);
-
-    if (adminUnit && adminUnit.status === "maintenance") {
-        alert("Maaf, unit tersebut sedang dalam perbaikan (Maintenance). Silakan pilih unit lain.");
-        return;
+    const originalButtonHTML = submitBookingButton ? submitBookingButton.innerHTML : "";
+    if (submitBookingButton) {
+        submitBookingButton.disabled = true;
+        submitBookingButton.textContent = "Memproses Reservasi...";
     }
 
-    if (adminUnit && adminUnit.status === "occupied") {
-        alert("Maaf, unit tersebut sedang tidak tersedia. Silakan kembali ke Fasilitas dan pilih unit lain.");
-        return;
-    }
+    try {
+        const response = await fetch(serverConfig.storeUrl || "/reservasi", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "X-CSRF-TOKEN": csrfToken
+            },
+            body: JSON.stringify({
+                unit_id: selectedUnitId !== null ? String(selectedUnitId) : null,
+                space_type: isSelectedMeeting ? "meeting" : spaceType.value,
+                customer_name: name,
+                customer_email: email,
+                booking_date: date,
+                start_time: time,
+                duration: duration,
+                payment_method: method,
+                payment_provider: provider,
+                points_used: reward.pointsUsed
+            })
+        });
 
-    const transactions = getTransactions();
+        const payload = await response.json();
 
-    if (
-        selectedUnitId !== null &&
-        hasBookingConflict(
-            selectedUnitId,
-            date,
-            time,
-            duration,
-            transactions
-        )
-    ) {
-        alert("Maaf, unit tersebut baru saja dipesan. Silakan kembali ke Fasilitas dan pilih unit lain.");
-        return;
-    }
+        if (!response.ok || !payload.success) {
+            const firstValidationError = payload.errors
+                ? Object.values(payload.errors)[0]?.[0]
+                : null;
+            alert(firstValidationError || payload.message || "Gagal menyimpan reservasi.");
+            return;
+        }
 
-    // Pastikan saldo masih cukup.
-    if (pointsUsed > getRewardPoints()) {
-        alert("Saldo poin tidak mencukupi. Silakan periksa kembali.");
+        const data = payload.data;
+        activeBookingCode = data.booking_code;
+        serverPointsBalance = Number(data.remaining_points ?? serverPointsBalance);
+
+        localStorage.removeItem("UrbanSpaceSelectedDesk");
+        sessionStorage.removeItem("UrbanPendingBooking");
+
+        document.getElementById("resultBookingId").textContent = data.booking_code;
+        document.getElementById("resultName").textContent =
+            data.customer_name + " (" + data.customer_email + ")";
+        document.getElementById("resultSchedule").textContent =
+            data.space_name + " (" + data.space_code + ") • " +
+            data.booking_date + " • " + data.start_time + " - " + data.end_time +
+            " WIB (" + data.duration + " jam)";
+        document.getElementById("resultPayment").textContent = data.payment_provider;
+        document.getElementById("resultPointsUsed").textContent =
+            Number(data.points_used || 0).toLocaleString("id-ID") + " Poin";
+        document.getElementById("resultPointsEarned").textContent =
+            "+" + Number(data.points_earned || 0).toLocaleString("id-ID") + " Poin";
+        document.getElementById("resultTotal").textContent = rupiah(data.total_price);
+
+        const statusBadge = document.getElementById("transactionStatus");
+        statusBadge.textContent = "Menunggu pembayaran";
+        statusBadge.className =
+            "inline-flex w-fit items-center rounded-full bg-amber-100 px-4 py-2 text-xs font-bold text-amber-800";
+
+        document.getElementById("resultNote").textContent =
+            data.payment_method === "cash"
+                ? "Reservasi telah tersimpan di sistem! Silakan lakukan pembayaran cash di lokasi Urban Space untuk diverifikasi oleh staf."
+                : "Reservasi telah tersimpan di sistem! Lakukan pembayaran sesuai metode yang dipilih, lalu tekan tombol simulasi di atas untuk mengirim konfirmasi ke Admin.";
+
+        if (viewInvoiceLink && serverConfig.konfirmasiUrl) {
+            viewInvoiceLink.href = serverConfig.konfirmasiUrl + "?code=" + encodeURIComponent(data.booking_code);
+        }
+
+        simulatePaymentButton.classList.toggle("hidden", data.payment_method !== "noncash");
+        simulatePaymentButton.disabled = false;
+        simulatePaymentButton.textContent = "Simulasikan pembayaran berhasil";
+        simulatePaymentButton.classList.remove("cursor-not-allowed", "opacity-60");
+
+        bookingResult.classList.remove("hidden");
+        bookingResult.scrollIntoView({ behavior: "smooth", block: "start" });
+
         updateRewardSummary();
-        return;
+    } catch (error) {
+        console.error("Gagal mengirim reservasi:", error);
+        alert("Terjadi kesalahan koneksi saat menyimpan reservasi.");
+    } finally {
+        if (submitBookingButton) {
+            submitBookingButton.disabled = false;
+            submitBookingButton.innerHTML = originalButtonHTML;
+        }
     }
-
-    const bookingId = "NGS-" + Date.now().toString().slice(-8);
-
-    const selectedSpaceName = getSelectedSpaceLabel();
-
-    const pointsEarned = Math.floor(
-        (subtotal * CASHBACK_RATE) / POINT_VALUE
-    );
-
-    const transaction = {
-        id: bookingId,
-        bookingId: bookingId,
-
-        unitId: selectedUnitId !== null
-            ? String(selectedUnitId).toUpperCase()
-            : spaceType.value,
-
-        deskNumber: selectedUnitId !== null
-            ? String(selectedUnitId).toUpperCase()
-            : null,
-
-        name: name,
-        phone: phone,
-
-        space: selectedSpaceName,
-
-        spaceKey: selectedUnitId !== null
-            ? (isSelectedMeeting ? "meeting" : "individual")
-            : spaceType.value,
-
-        date: date,
-        time: time,
-        duration: duration,
-
-        paymentMethod: method,
-        paymentProvider: provider,
-
-        pricePerHour: price,
-        subtotal: subtotal,
-
-        pointsUsed: pointsUsed,
-        pointsRedeemed: pointsUsed,
-        discount: discount,
-
-        total: total,
-
-        pointsEarned: pointsEarned,
-        rewardProcessed: false,
-
-        status: "Menunggu pembayaran",
-        createdAt: new Date().toISOString()
-    };
-
-    // Kurangi saldo poin saat poin digunakan dalam reservasi.
-    if (pointsUsed > 0) {
-        saveRewardPoints(getRewardPoints() - pointsUsed);
-    }
-
-    transactions.unshift(transaction);
-
-    saveTransactions(transactions);
-
-    localStorage.setItem(
-        "UrbanSpaceLastBooking",
-        JSON.stringify(transaction)
-    );
-
-    localStorage.removeItem("UrbanSpaceSelectedDesk");
-    sessionStorage.removeItem("UrbanPendingBooking");
-
-    // ======================================
-    // TAMPILKAN HASIL TRANSAKSI
-    // ======================================
-
-    document.getElementById("resultBookingId").textContent =
-        bookingId;
-
-    document.getElementById("resultName").textContent =
-        name + " (" + phone + ")";
-
-    document.getElementById("resultSchedule").textContent =
-        selectedSpaceName +
-        " • " + date +
-        " • " + time +
-        " (" + duration + " jam)";
-
-    document.getElementById("resultPayment").textContent =
-        provider;
-
-    document.getElementById("resultPointsUsed").textContent =
-        pointsUsed.toLocaleString("id-ID") + " Poin";
-
-    document.getElementById("resultPointsEarned").textContent =
-        "+" + pointsEarned.toLocaleString("id-ID") + " Poin";
-
-    document.getElementById("resultTotal").textContent =
-        rupiah(total);
-
-    document.getElementById("transactionStatus").textContent =
-        transaction.status;
-
-    document.getElementById("resultNote").textContent =
-        method === "cash"
-            ? "Silakan lakukan pembayaran cash di lokasi Urban Space. Cashback poin akan diberikan setelah pembayaran dikonfirmasi admin."
-            : "Lakukan pembayaran sesuai metode yang dipilih, lalu tekan tombol simulasi. Setelah simulasi berhasil, cashback poin akan ditambahkan. Ini masih prototype frontend.";
-
-    simulatePaymentButton.classList.toggle(
-        "hidden",
-        method !== "noncash"
-    );
-
-    simulatePaymentButton.disabled = false;
-
-    simulatePaymentButton.textContent =
-        "Simulasikan pembayaran berhasil";
-
-    simulatePaymentButton.classList.remove(
-        "cursor-not-allowed",
-        "opacity-60"
-    );
-
-    bookingResult.classList.remove("hidden");
-
-    bookingResult.scrollIntoView({
-        behavior: "smooth",
-        block: "start"
-    });
-
-    // Perbarui saldo setelah poin digunakan.
-    updateAvailablePoints();
 });
 
 // ==========================================
-// SIMULASI PEMBAYARAN BERHASIL
+// SIMULASI PEMBAYARAN NON-CASH KE BACKEND (PATCH /reservasi/{code}/pay)
 // ==========================================
 
-simulatePaymentButton.addEventListener("click", function() {
-    const savedBooking = readJSON("UrbanSpaceLastBooking", null);
-
-    if (!savedBooking) return;
-
-    const transactions = getTransactions();
-
-    const index = transactions.findIndex(function(item) {
-        return (
-            item.id === savedBooking.id ||
-            item.bookingId === savedBooking.bookingId
-        );
-    });
-
-    if (index < 0) return;
-
-    const transaction = transactions[index];
-
-    // Hindari cashback diberikan dua kali.
-    if (!transaction.rewardProcessed) {
-        const currentBalance = getRewardPoints();
-
-        saveRewardPoints(
-            currentBalance + Number(transaction.pointsEarned || 0)
-        );
-
-        transaction.rewardProcessed = true;
-    }
-
-    transaction.status = "Menunggu verifikasi";
-    transaction.paymentNote =
-        "Pembayaran disimulasikan oleh pengguna";
-
-    saveTransactions(transactions);
-
-    savedBooking.status = "Menunggu verifikasi";
-    savedBooking.rewardProcessed = true;
-
-    localStorage.setItem(
-        "UrbanSpaceLastBooking",
-        JSON.stringify(savedBooking)
-    );
-
-    const statusBadge = document.getElementById("transactionStatus");
-
-    statusBadge.textContent = "Menunggu verifikasi";
-
-    statusBadge.className =
-        "inline-flex w-fit items-center rounded-full bg-emerald-100 px-4 py-2 text-xs font-bold text-emerald-800";
-
-    document.getElementById("resultNote").textContent =
-        "Pembayaran disimulasikan dan menunggu verifikasi admin. Cashback poin telah ditambahkan ke saldo rewards. Ini masih prototype frontend.";
+simulatePaymentButton.addEventListener("click", async function () {
+    if (!activeBookingCode) return;
 
     simulatePaymentButton.disabled = true;
+    simulatePaymentButton.textContent = "Mengirim konfirmasi...";
 
-    simulatePaymentButton.textContent =
-        "Pembayaran disimulasikan";
+    const payUrl = (serverConfig.payUrlTemplate || "/reservasi/__CODE__/pay")
+        .replace("__CODE__", encodeURIComponent(activeBookingCode));
 
-    simulatePaymentButton.classList.add(
-        "cursor-not-allowed",
-        "opacity-60"
-    );
+    try {
+        const response = await fetch(payUrl, {
+            method: "PATCH",
+            headers: {
+                "Accept": "application/json",
+                "X-CSRF-TOKEN": csrfToken
+            }
+        });
 
-    updateAvailablePoints();
+        const payload = await response.json();
+
+        if (!response.ok || !payload.success) {
+            alert(payload.message || "Gagal mengonfirmasi pembayaran.");
+            simulatePaymentButton.disabled = false;
+            simulatePaymentButton.textContent = "Simulasikan pembayaran berhasil";
+            return;
+        }
+
+        const statusBadge = document.getElementById("transactionStatus");
+        statusBadge.textContent = "Menunggu verifikasi";
+        statusBadge.className =
+            "inline-flex w-fit items-center rounded-full bg-emerald-100 px-4 py-2 text-xs font-bold text-emerald-800";
+
+        document.getElementById("resultNote").textContent =
+            "Pembayaran telah dikonfirmasi dan diteruskan ke halaman Admin Transaksi untuk diverifikasi staf. Cashback poin akan otomatis masuk setelah diverifikasi.";
+
+        simulatePaymentButton.textContent = "Menunggu verifikasi admin";
+        simulatePaymentButton.classList.add("cursor-not-allowed", "opacity-60");
+    } catch (error) {
+        console.error("Gagal simulasi bayar:", error);
+        alert("Terjadi kesalahan koneksi saat mengonfirmasi pembayaran.");
+        simulatePaymentButton.disabled = false;
+        simulatePaymentButton.textContent = "Simulasikan pembayaran berhasil";
+    }
 });
 
 // ==========================================
@@ -710,9 +480,6 @@ simulatePaymentButton.addEventListener("click", function() {
 // ==========================================
 
 setTodayAsMinimum();
-
 updateAvailablePoints();
-
 updateSummary();
-
 updatePaymentView();
