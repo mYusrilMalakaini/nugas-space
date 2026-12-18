@@ -37,25 +37,25 @@ Route::get('/fasilitas', [SpaceController::class, 'index'])
 Route::get('/fasilitas/availability', [SpaceController::class, 'availability'])
     ->name('fasilitas.availability');
 
-// Bagian Yusril & Irfan — Reservasi & Konfirmasi
-Route::get('/reservasi', [BookingController::class, 'reservasi'])
-    ->name('reservasi');
-
-Route::post('/reservasi', [BookingController::class, 'store'])
-    ->name('reservasi.store');
-
-Route::patch('/reservasi/{booking:booking_code}/pay', [BookingController::class, 'simulatePay'])
-    ->name('reservasi.pay');
-
 /*
 |--------------------------------------------------------------------------
-| Customer Authenticated Routes
+| Customer Authenticated Routes (Wajib Login)
 |--------------------------------------------------------------------------
 */
 
 Route::middleware('auth')->group(function () {
 
-    // Halaman konfirmasi dan invoice
+    // Bagian Yusril — Reservasi & Pembayaran (Wajib Login)
+    Route::get('/reservasi', [BookingController::class, 'reservasi'])
+        ->name('reservasi');
+
+    Route::post('/reservasi', [BookingController::class, 'store'])
+        ->name('reservasi.store');
+
+    Route::patch('/reservasi/{booking:booking_code}/pay', [BookingController::class, 'simulatePay'])
+        ->name('reservasi.pay');
+
+    // Bagian Irfan — Halaman konfirmasi, invoice, riwayat & notifikasi
     Route::get('/konfirmasi', [BookingConfirmationController::class, 'index'])
         ->name('konfirmasi');
 
