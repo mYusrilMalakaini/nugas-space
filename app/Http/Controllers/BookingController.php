@@ -266,8 +266,15 @@ class BookingController extends Controller
     /**
      * Simulasi konfirmasi pembayaran non-cash oleh pelanggan (PATCH /reservasi/{booking:booking_code}/pay)
      */
-    public function simulatePay(Booking $booking): JsonResponse
+    public function simulatePay(Request $request, Booking $booking): JsonResponse
     {
+        if ($booking->user_id && $booking->user_id !== $request->user()?->id && $request->user()?->role !== 'staff') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda tidak memiliki akses ke transaksi ini.',
+            ], 403);
+        }
+
         if ($booking->status !== 'pending_payment') {
             return response()->json([
                 'success' => false,
