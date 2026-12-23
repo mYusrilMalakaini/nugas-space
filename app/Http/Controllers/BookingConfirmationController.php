@@ -17,16 +17,23 @@ class BookingConfirmationController extends Controller
             ->latest()
             ->get();
 
-        $booking = $bookings->first();
+        $requestedCode = trim((string) $request->query('code', ''));
+        $booking = $requestedCode !== ''
+            ? ($bookings->firstWhere('booking_code', $requestedCode) ?? $bookings->first())
+            : $bookings->first();
 
         $notifications = $user->bookingNotifications()
+            ->with('booking:id,booking_code')
             ->latest()
             ->get();
+
+        $userPoints = (int) $user->points;
 
         return view('pages.konfirmasi', compact(
             'booking',
             'bookings',
-            'notifications'
+            'notifications',
+            'userPoints'
         ));
     }
 
@@ -49,6 +56,13 @@ class BookingConfirmationController extends Controller
                 'is_read' => true,
                 'read_at' => now(),
             ]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Semua notifikasi berhasil ditandai sudah dibaca.',
+            ]);
+        }
 
         return back()->with(
             'success',

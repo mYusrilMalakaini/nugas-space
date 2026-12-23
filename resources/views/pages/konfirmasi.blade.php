@@ -139,7 +139,7 @@
                                 <tr class="transition hover:bg-slate-50">
                                     <td class="p-4">
                                         <div id="inv-item-title" class="text-sm font-bold text-slate-900">Detail layanan akan tampil setelah reservasi</div>
-                                        <div class="mt-0.5 text-[11px] text-slate-500">Fasilitas: WiFi up to 200 Mbps, Colokan Personal, Free Flow Air Minum, Free Printing Tugas</div>
+                                        <div id="inv-item-facilities" class="mt-0.5 text-[11px] text-slate-500">Fasilitas: WiFi up to 200 Mbps, Colokan Personal, AC Dingin</div>
                                     </td>
                                     <td id="inv-item-rate" class="p-4 text-center font-semibold text-slate-700">—</td>
                                     <td id="inv-item-duration" class="p-4 text-center font-semibold text-slate-700">—</td>
@@ -170,7 +170,7 @@
                                 <span id="inv-sum-disc" class="font-bold text-slate-800">IDR 0</span>
                             </div>
                             <div class="flex justify-between font-semibold text-emerald-600">
-                                <span>Cashback Poin (Sesi 14.00-21.00 WIB)</span>
+                                <span>Cashback Poin (10%)</span>
                                 <span id="inv-sum-points">—</span>
                             </div>
                             <div class="flex items-baseline justify-between border-t border-slate-200 pt-3">
@@ -202,12 +202,12 @@
                 <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                     <div class="text-xs font-medium text-slate-400">Saldo Poin Aktif</div>
                     <div id="stat-total-points" class="mt-1 text-xl font-extrabold text-emerald-600">0 Poin</div>
-                    <div class="mt-1 text-[11px] text-slate-400">Berlaku 7 hari &bull; Tukar 10.00-14.00 WIB</div>
+                    <div class="mt-1 text-[11px] text-slate-400">1 Poin = Rp50 &bull; Cashback 10%</div>
                 </div>
                 <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <div class="text-xs font-medium text-slate-400">Cabang Favorit</div>
-                    <div class="mt-1 text-base font-extrabold text-red-600">—</div>
-                    <div class="mt-1 text-[11px] text-slate-400">—</div>
+                    <div class="text-xs font-medium text-slate-400">Lokasi Cabang</div>
+                    <div class="mt-1 text-base font-extrabold text-red-600">Urban Space</div>
+                    <div class="mt-1 text-[11px] text-slate-400">Keputih, Surabaya</div>
                 </div>
             </div>
 
@@ -277,6 +277,8 @@
             booking: @json($booking),
             bookings: @json($bookings),
             notifications: @json($notifications),
+            userPoints: @json($userPoints ?? (int) (auth()->user()?->points ?? 0)),
+            selectedCode: @json(request('code')),
             readAllUrl: @json(route('notifications.readAll')),
             csrfToken: @json(csrf_token())
         };

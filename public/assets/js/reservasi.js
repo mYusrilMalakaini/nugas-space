@@ -24,6 +24,7 @@ const spaceNames = {
 
 let serverPointsBalance = Math.max(0, Math.floor(Number(serverConfig.userPoints || 0)));
 let activeBookingCode = null;
+let activeSnapToken = null;
 
 function rupiah(amount) {
     return new Intl.NumberFormat("id-ID", {
@@ -373,6 +374,7 @@ bookingForm.addEventListener("submit", async function (event) {
 
         const data = payload.data;
         activeBookingCode = data.booking_code;
+        activeSnapToken = data.snap_token || null;
         serverPointsBalance = Number(data.remaining_points ?? serverPointsBalance);
 
         localStorage.removeItem("UrbanSpaceSelectedDesk");
@@ -400,7 +402,7 @@ bookingForm.addEventListener("submit", async function (event) {
         document.getElementById("resultNote").textContent =
             data.payment_method === "cash"
                 ? "Reservasi telah tersimpan di sistem! Silakan lakukan pembayaran cash di lokasi Urban Space untuk diverifikasi oleh staf."
-                : "Reservasi telah tersimpan di sistem! Lakukan pembayaran sesuai metode yang dipilih, lalu tekan tombol simulasi di atas untuk mengirim konfirmasi ke Admin.";
+                : "Reservasi berhasil dibuat! Silakan selesaikan pembayaran melalui popup Midtrans.";
 
         if (viewInvoiceLink && serverConfig.konfirmasiUrl) {
             viewInvoiceLink.href = serverConfig.konfirmasiUrl + "?code=" + encodeURIComponent(data.booking_code);
@@ -408,13 +410,18 @@ bookingForm.addEventListener("submit", async function (event) {
 
         simulatePaymentButton.classList.toggle("hidden", data.payment_method !== "noncash");
         simulatePaymentButton.disabled = false;
-        simulatePaymentButton.textContent = "Simulasikan pembayaran berhasil";
+        simulatePaymentButton.textContent = activeSnapToken
+            ? "Bayar Sekarang (Midtrans)"
+            : "Konfirmasi Pembayaran";
         simulatePaymentButton.classList.remove("cursor-not-allowed", "opacity-60");
 
         bookingResult.classList.remove("hidden");
         bookingResult.scrollIntoView({ behavior: "smooth", block: "start" });
 
         updateRewardSummary();
+        if (data.payment_method === "noncash" && activeSnapToken) {
+            openMidtransPopup();
+        }
     } catch (error) {
         console.error("Gagal mengirim reservasi:", error);
         alert("Terjadi kesalahan koneksi saat menyimpan reservasi.");
@@ -430,11 +437,12 @@ bookingForm.addEventListener("submit", async function (event) {
 // SIMULASI PEMBAYARAN NON-CASH KE BACKEND (PATCH /reservasi/{code}/pay)
 // ==========================================
 
-simulatePaymentButton.addEventListener("click", async function () {
-    if (!activeBookingCode) return;
+// ==========================================
+// PEMBAYARAN MIDTRANS SNAP & VERIFIKASI OTOMATIS
+// ==========================================
 
-    simulatePaymentButton.disabled = true;
-    simulatePaymentButton.textContent = "Mengirim konfirmasi...";
+async function verifyMidtransPayment(silentIfPending = false) {
+    if (!activeBookingCode) return false;
 
     const payUrl = (serverConfig.payUrlTemplate || "/reservasi/__CODE__/pay")
         .replace("__CODE__", encodeURIComponent(activeBookingCode));
@@ -450,29 +458,95 @@ simulatePaymentButton.addEventListener("click", async function () {
 
         const payload = await response.json();
 
-        if (!response.ok || !payload.success) {
-            alert(payload.message || "Gagal mengonfirmasi pembayaran.");
-            simulatePaymentButton.disabled = false;
-            simulatePaymentButton.textContent = "Simulasikan pembayaran berhasil";
-            return;
+        if (response.ok && payload.success && payload.payment_status === "verified") {
+            const statusBadge = document.getElementById("transactionStatus");
+            statusBadge.textContent = "Terverifikasi (Lunas)";
+            statusBadge.className =
+                "inline-flex w-fit items-center rounded-full bg-emerald-100 px-4 py-2 text-xs font-bold text-emerald-800";
+
+            if (payload.data && payload.data.payment_provider) {
+                document.getElementById("resultPayment").textContent = payload.data.payment_provider;
+            }
+
+            if (typeof payload.remaining_points === "number") {
+                serverPointsBalance = payload.remaining_points;
+                updateRewardSummary();
+            }
+
+            document.getElementById("resultNote").textContent =
+                "Pembayaran Midtrans berhasil diverifikasi otomatis! Cashback poin telah ditambahkan ke akun kamu.";
+
+            simulatePaymentButton.textContent = "Pembayaran Lunas";
+            simulatePaymentButton.disabled = true;
+            simulatePaymentButton.classList.add("cursor-not-allowed", "opacity-60");
+            return true;
         }
 
-        const statusBadge = document.getElementById("transactionStatus");
-        statusBadge.textContent = "Menunggu verifikasi";
-        statusBadge.className =
-            "inline-flex w-fit items-center rounded-full bg-emerald-100 px-4 py-2 text-xs font-bold text-emerald-800";
+        if (payload.payment_status === "cancelled") {
+            const statusBadge = document.getElementById("transactionStatus");
+            statusBadge.textContent = "Dibatalkan / Kadaluarsa";
+            statusBadge.className =
+                "inline-flex w-fit items-center rounded-full bg-red-100 px-4 py-2 text-xs font-bold text-red-700";
+            alert(payload.message || "Pembayaran dibatalkan atau kadaluarsa.");
+            return false;
+        }
 
-        document.getElementById("resultNote").textContent =
-            "Pembayaran telah dikonfirmasi dan diteruskan ke halaman Admin Transaksi untuk diverifikasi staf. Cashback poin akan otomatis masuk setelah diverifikasi.";
-
-        simulatePaymentButton.textContent = "Menunggu verifikasi admin";
-        simulatePaymentButton.classList.add("cursor-not-allowed", "opacity-60");
+        if (!silentIfPending) {
+            alert(payload.message || "Pembayaran belum diselesaikan di Midtrans.");
+        }
+        return false;
     } catch (error) {
-        console.error("Gagal simulasi bayar:", error);
-        alert("Terjadi kesalahan koneksi saat mengonfirmasi pembayaran.");
-        simulatePaymentButton.disabled = false;
-        simulatePaymentButton.textContent = "Simulasikan pembayaran berhasil";
+        console.error("Gagal mengecek status pembayaran:", error);
+        if (!silentIfPending) {
+            alert("Terjadi kesalahan koneksi saat mengecek status pembayaran.");
+        }
+        return false;
     }
+}
+
+function openMidtransPopup() {
+    if (!activeSnapToken || typeof window.snap === "undefined") {
+        verifyMidtransPayment(false);
+        return;
+    }
+
+    window.snap.pay(activeSnapToken, {
+        onSuccess: function () {
+            verifyMidtransPayment(false);
+        },
+        onPending: function () {
+            document.getElementById("resultNote").textContent =
+                "Menunggu pembayaran di Midtrans. Setelah membayar di Simulator Midtrans, klik tombol 'Bayar / Cek Status Midtrans' di atas.";
+            simulatePaymentButton.disabled = false;
+            simulatePaymentButton.textContent = "Bayar / Cek Status Midtrans";
+        },
+        onError: function () {
+            alert("Terjadi kesalahan pada pembayaran Midtrans.");
+            simulatePaymentButton.disabled = false;
+            simulatePaymentButton.textContent = "Bayar Sekarang (Midtrans)";
+        },
+        onClose: function () {
+            verifyMidtransPayment(true);
+            simulatePaymentButton.disabled = false;
+            if (!simulatePaymentButton.classList.contains("cursor-not-allowed")) {
+                simulatePaymentButton.textContent = "Bayar / Cek Status Midtrans";
+            }
+        }
+    });
+}
+
+simulatePaymentButton.addEventListener("click", async function () {
+    if (!activeBookingCode) return;
+
+    simulatePaymentButton.disabled = true;
+    simulatePaymentButton.textContent = "Memeriksa status...";
+
+    const alreadyPaid = await verifyMidtransPayment(true);
+    if (alreadyPaid) return;
+
+    simulatePaymentButton.disabled = false;
+    simulatePaymentButton.textContent = "Bayar Sekarang (Midtrans)";
+    openMidtransPopup();
 });
 
 // ==========================================

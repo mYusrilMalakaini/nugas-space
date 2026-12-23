@@ -23,8 +23,10 @@ class Booking extends Model
         'points_earned',
         'payment_method',
         'payment_provider',
+        'snap_token',
         'status',
         'verified_at',
+        
     ];
 
     protected function casts(): array

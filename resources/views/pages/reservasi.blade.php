@@ -196,7 +196,7 @@
                                 <option value="Transfer Bank">Transfer Bank</option>
                                 <option value="E-wallet">E-wallet (GoPay / OVO / ShopeePay)</option>
                             </select>
-                            <p class="mt-2 text-[11px] text-slate-400">Ini simulasi pilihan metode pembayaran. Belum terhubung ke payment gateway.</p>
+                           <p class="mt-2 text-[11px] text-slate-400">Pembayaran non-cash diproses secara aman melalui Midtrans Payment Gateway.</p>
                         </div>
                     </div>
 
@@ -315,7 +315,7 @@
 
                 <div class="flex flex-wrap gap-3">
                     <button id="simulatePaymentButton" type="button" class="hidden rounded-lg bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700">
-                        Simulasikan pembayaran berhasil
+                        Bayar Sekarang (Midtrans)
                     </button>
 
                     <a id="viewInvoiceLink" href="{{ route('konfirmasi') }}" class="inline-flex items-center rounded-lg bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800">
@@ -349,6 +349,10 @@
                 name: @json(request('name')),
             }
         };
+    </script>
+    <script
+        src="{{ config('services.midtrans.is_production') ? 'https://app.midtrans.com/snap/snap.js' : 'https://app.sandbox.midtrans.com/snap/snap.js' }}"
+        data-client-key="{{ config('services.midtrans.client_key') }}">
     </script>
     <script src="{{ asset('assets/js/reservasi.js') }}"></script>
 @endpush

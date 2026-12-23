@@ -1,64 +1,102 @@
-function loadStoredBookingsForInvoice() {
-  try {
-    const stored = JSON.parse(localStorage.getItem('UrbanSpaceTransactions') || '[]');
-    if (!Array.isArray(stored)) return [];
-    return stored.map(tx => {
-      const isVerified = tx.status === 'Terverifikasi';
-      const isCancelled = tx.status === 'Dibatalkan';
-      const status = isCancelled ? 'cancelled' : (isVerified ? 'active' : 'pending');
-      const statusLabel = isCancelled ? 'DIBATALKAN' : (isVerified ? 'AKTIF / LUNAS' : String(tx.status || 'MENUNGGU BAYAR').toUpperCase());
-      const duration = Number(tx.duration || 1);
-      const total = Number(tx.total || 0);
-      const rate = duration > 0 ? Math.round(total / duration) : total;
-      const rawUnitId = String(tx.unitId || '').toUpperCase();
-      const isMeetingUnit = rawUnitId.startsWith('MR-');
-      const deskNum = Number(tx.unitId);
+const serverData = window.bookingPageData || {};
 
-      return {
-        id: 'INV/URB/' + tx.id,
-        checkinCode: 'URB-' + String(tx.id).slice(-4),
-        dateIssued: tx.createdAt ? new Date(tx.createdAt).toLocaleString('id-ID') : '-',
-        custName: tx.name || '-',
-        custOrg: tx.organization || '-',
-        custContact: [tx.phone, tx.email].filter(Boolean).join(' • ') || '-',
-        email: tx.email || '',
-        deskName: isMeetingUnit ? ('Meeting Room ' + rawUnitId.replace('MR-', '')) : (!Number.isNaN(deskNum) ? ('Meja #' + deskNum) : (tx.space || '-')),
-        deskType: tx.space || '-',
-        zone: tx.zone || (isMeetingUnit
-          ? 'Lantai 1 • Meeting Room'
-          : (!Number.isNaN(deskNum)
-            ? (deskNum <= 39 ? 'Lantai 1 • Non-Smoking Indoor' : (deskNum >= 63 ? 'Lantai 2 • Smoking Indoor' : 'Lantai 2 • Non-Smoking Indoor'))
-            : '-')),
-        schedule: tx.date && tx.time ? (tx.date + ' \u2022 ' + tx.time + ' WIB (' + duration + ' Jam)') : '-',
-        rate: rate,
-        duration: duration,
-        discount: Number(tx.discount || 0),
-        pointsEarned: Number(tx.pointsEarned || 0),
-        total: total,
-        paymentMethod: tx.paymentProvider || tx.paymentMethod || '-',
-        status: status,
-        statusLabel: statusLabel
-      };
-    });
-  } catch (e) {
-    return [];
-  }
+function mapServerBookingToInvoice(tx) {
+  const rawStatus = String(tx.status || 'pending_payment');
+  const isVerified = rawStatus === 'verified';
+  const isCancelled = rawStatus === 'cancelled';
+  const isWaiting = rawStatus === 'waiting_verification';
+
+  const status = isCancelled ? 'cancelled' : (isVerified ? 'active' : 'pending');
+  const statusLabel = isCancelled
+    ? 'DIBATALKAN'
+    : (isVerified
+      ? 'LUNAS / PAID'
+      : (isWaiting ? 'MENUNGGU VERIFIKASI' : 'MENUNGGU PEMBAYARAN'));
+
+  const space = tx.space || {};
+  const duration = Math.max(1, Number(tx.duration || 1));
+  const total = Number(tx.total_price || 0);
+  const rate = Number(space.price) > 0
+    ? Number(space.price)
+    : Math.round(total / duration);
+  const subtotal = rate * duration;
+  const discount = Math.max(0, subtotal - total);
+
+  const rawUnitId = String(space.unit_id || '').toUpperCase();
+  const isMeetingUnit = rawUnitId.startsWith('MR-') || space.category === 'Meeting Room';
+  const deskNum = Number(rawUnitId);
+
+  const zone = isMeetingUnit
+    ? 'Lantai 1 • Meeting Room'
+    : (!Number.isNaN(deskNum) && deskNum > 0
+      ? (deskNum <= 39
+        ? 'Lantai 1 • Non-Smoking Indoor'
+        : (deskNum >= 63 ? 'Lantai 2 • Smoking Indoor' : 'Lantai 2 • Non-Smoking Indoor'))
+      : ('Lantai ' + (space.floor || 1)));
+
+  const rawDate = tx.booking_date ? String(tx.booking_date).slice(0, 10) : '-';
+  const startStr = tx.start_time ? String(tx.start_time).slice(0, 5) : '-';
+  const endStr = tx.end_time ? String(tx.end_time).slice(0, 5) : '';
+  const schedule = rawDate + ' \u2022 ' + startStr + (endStr ? (' - ' + endStr) : '') + ' WIB (' + duration + ' Jam)';
+
+  const phoneClean = tx.customer_phone && tx.customer_phone !== '-' ? tx.customer_phone : null;
+  const facilitiesText = Array.isArray(space.facilities)
+    ? space.facilities.join(', ')
+    : (space.facilities || 'WiFi up to 200 Mbps, Colokan Personal, AC Dingin');
+
+  const code = String(tx.booking_code || ('NGS-' + tx.id));
+
+  return {
+    id: code,
+    bookingCode: code,
+    checkinCode: 'CHK-' + code.replace(/^NGS-/, ''),
+    dateIssued: tx.created_at ? new Date(tx.created_at).toLocaleString('id-ID') : '-',
+    custName: tx.customer_name || '-',
+    custOrg: 'Member Urban Space',
+    custContact: [tx.customer_email, phoneClean].filter(Boolean).join(' • ') || '-',
+    email: tx.customer_email || '',
+    deskName: space.name ? (space.name + (space.code ? ' (' + space.code + ')' : '')) : ('Unit ' + (rawUnitId || '-')),
+    deskType: space.category || (isMeetingUnit ? 'Meeting Room' : 'Individual Desk'),
+    facilities: facilitiesText,
+    zone: zone,
+    schedule: schedule,
+    rate: rate,
+    duration: duration,
+    subtotal: subtotal,
+    discount: discount,
+    pointsEarned: Number(tx.points_earned || 0),
+    total: total,
+    paymentMethod: tx.payment_provider || (tx.payment_method === 'cash' ? 'Cash (bayar di lokasi)' : 'Non-cash'),
+    status: status,
+    statusLabel: statusLabel
+  };
 }
 
-// Hanya tampilkan transaksi nyata yang tersimpan dari proses reservasi.
-const bookingHistoryData = loadStoredBookingsForInvoice();
-
-// Notifikasi ditampilkan hanya jika dibuat dari proses transaksi nyata.
-let notificationsData = (() => {
-  try {
-    const stored = JSON.parse(localStorage.getItem('UrbanSpaceNotifications') || '[]');
-    return Array.isArray(stored) ? stored : [];
-  } catch (error) {
-    return [];
+function loadBookingsForInvoice() {
+  if (Array.isArray(serverData.bookings)) {
+    return serverData.bookings.map(mapServerBookingToInvoice);
   }
-})();
+  return [];
+}
 
-let activeInvoice = bookingHistoryData[0] || null;
+const bookingHistoryData = loadBookingsForInvoice();
+
+let notificationsData = Array.isArray(serverData.notifications)
+  ? serverData.notifications.map(n => ({
+      id: n.id,
+      type: n.type || 'info',
+      title: n.title || 'Notifikasi Reservasi',
+      desc: n.description || '',
+      unread: !n.is_read,
+      time: n.created_at ? new Date(n.created_at).toLocaleString('id-ID') : '-',
+      invoiceId: n.booking && n.booking.booking_code ? n.booking.booking_code : ''
+    }))
+  : [];
+
+const requestedCode = new URLSearchParams(window.location.search).get('code') || serverData.selectedCode || '';
+let activeInvoice = (requestedCode
+  ? bookingHistoryData.find(item => item.bookingCode === requestedCode || item.id === requestedCode)
+  : null) || bookingHistoryData[0] || null;
 let currentFilter = 'all';
 
 const navTabInvoice = document.getElementById('nav-tab-invoice');
@@ -138,11 +176,12 @@ function renderInvoice(item) {
     'inv-checkin-code': item ? item.checkinCode : '—',
     'inv-payment-method': item ? item.paymentMethod : '—',
     'inv-item-title': item ? ('Sewa ' + item.deskName + ' - ' + item.deskType) : 'Belum ada layanan',
+    'inv-item-facilities': item ? ('Fasilitas: ' + item.facilities) : 'Fasilitas: WiFi up to 200 Mbps, Colokan Personal, AC Dingin',
     'inv-item-rate': item ? ('IDR ' + item.rate.toLocaleString('id-ID')) : '—',
     'inv-item-duration': item ? (item.duration + ' Jam') : '—',
-    'inv-item-subtotal': item ? ('IDR ' + item.total.toLocaleString('id-ID')) : '—',
-    'inv-sum-sub': item ? ('IDR ' + item.total.toLocaleString('id-ID')) : '—',
-    'inv-sum-disc': item ? ('IDR ' + item.discount.toLocaleString('id-ID')) : '—',
+    'inv-item-subtotal': item ? ('IDR ' + (item.subtotal ?? item.total).toLocaleString('id-ID')) : '—',
+    'inv-sum-sub': item ? ('IDR ' + (item.subtotal ?? item.total).toLocaleString('id-ID')) : '—',
+    'inv-sum-disc': item ? (item.discount > 0 ? ('- IDR ' + item.discount.toLocaleString('id-ID')) : 'IDR 0') : '—',
     'inv-sum-points': item ? ('+' + item.pointsEarned.toLocaleString('id-ID') + ' Poin') : '—',
     'inv-sum-total': item ? ('IDR ' + item.total.toLocaleString('id-ID')) : '—'
   };
@@ -151,6 +190,20 @@ function renderInvoice(item) {
     const element = document.getElementById(id);
     if (element) element.textContent = value;
   });
+
+  const qrBox = document.getElementById('inv-qr-placeholder');
+  if (qrBox) {
+    if (item && (item.status === 'active' || item.status === 'completed')) {
+      qrBox.className = 'flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-md border border-emerald-200 bg-emerald-50 text-center text-[9px] font-bold text-emerald-700';
+      qrBox.innerHTML = '<i class="fa-solid fa-qrcode text-xl text-emerald-600"></i><span class="mt-0.5">VALID</span>';
+    } else if (item && item.status === 'pending') {
+      qrBox.className = 'flex h-16 w-16 shrink-0 items-center justify-center rounded-md border border-dashed border-amber-300 bg-amber-50 text-center text-[9px] font-semibold text-amber-700';
+      qrBox.innerHTML = 'Menunggu<br>Bayar';
+    } else {
+      qrBox.className = 'flex h-16 w-16 shrink-0 items-center justify-center rounded-md border border-dashed border-slate-300 bg-slate-50 text-center text-[9px] font-semibold text-slate-400';
+      qrBox.innerHTML = 'QR<br>Belum tersedia';
+    }
+  }
 
   const banner = document.getElementById('confirmation-banner');
   const iconBox = document.getElementById('banner-icon-box');
@@ -264,7 +317,9 @@ function renderHistory() {
   document.getElementById('stat-total-bookings').textContent = bookingHistoryData.length + ' Sesi';
   const totalHours = bookingHistoryData.reduce((sum, b) => sum + Number(b.duration || 0), 0);
   document.getElementById('stat-total-hours').textContent = totalHours + ' Jam';
-  const totalPoints = bookingHistoryData.reduce((sum, b) => sum + Number(b.pointsEarned || 0), 0);
+  const totalPoints = typeof serverData.userPoints === 'number'
+    ? serverData.userPoints
+    : bookingHistoryData.reduce((sum, b) => sum + Number(b.pointsEarned || 0), 0);
   document.getElementById('stat-total-points').textContent = totalPoints.toLocaleString('id-ID') + ' Poin';
 
   const filtered = bookingHistoryData.filter(item => {
@@ -403,7 +458,20 @@ function renderNotifications() {
   });
 }
 
-document.getElementById('btn-mark-all-read').addEventListener('click', () => {
+document.getElementById('btn-mark-all-read').addEventListener('click', async () => {
+  if (serverData.readAllUrl) {
+    try {
+      await fetch(serverData.readAllUrl, {
+        method: 'PATCH',
+        headers: {
+          'Accept': 'application/json',
+          'X-CSRF-TOKEN': serverData.csrfToken || ''
+        }
+      });
+    } catch (error) {
+      console.error('Gagal menandai notifikasi:', error);
+    }
+  }
   notificationsData.forEach(n => { n.unread = false; });
   renderNotifications();
   showToast('Semua Dibaca', 'Seluruh notifikasi konfirmasi telah ditandai sudah dibaca.');

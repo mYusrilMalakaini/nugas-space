@@ -10,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\View\View;
 
 class BookingController extends Controller
@@ -223,6 +224,43 @@ class BookingController extends Controller
                 'status'           => 'pending_payment',
             ]);
 
+            // 4. Jika pembayaran Non-cash & tagihan > Rp0, minta Snap Token ke API Midtrans
+            if ($booking->payment_method === 'noncash' && $totalPrice > 0) {
+                $snapUrl = config('services.midtrans.is_production')
+                    ? 'https://app.midtrans.com/snap/v1/transactions'
+                    : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
+
+                $snapResponse = Http::withBasicAuth(config('services.midtrans.server_key'), '')
+                    ->acceptJson()
+                    ->post($snapUrl, [
+                        'transaction_details' => [
+                            'order_id'     => $booking->booking_code,
+                            'gross_amount' => $totalPrice,
+                        ],
+                        'item_details' => [
+                            [
+                                'id'       => $space->code,
+                                'price'    => $totalPrice,
+                                'quantity' => 1,
+                                'name'     => substr("{$space->name} ({$duration} jam)", 0, 50),
+                            ],
+                        ],
+                        'customer_details' => [
+                            'first_name' => $booking->customer_name,
+                            'email'      => $booking->customer_email,
+                        ],
+                    ]);
+
+                if ($snapResponse->failed() || !$snapResponse->json('token')) {
+                    $midtransError = $snapResponse->json('error_messages.0') ?? 'Gagal membuat sesi pembayaran Midtrans.';
+                    throw new \RuntimeException($midtransError);
+                }
+
+                $booking->update([
+                    'snap_token' => $snapResponse->json('token'),
+                ]);
+            }
+
             if ($user) {
                 BookingNotification::create([
                     'user_id'     => $user->id,
@@ -256,6 +294,7 @@ class BookingController extends Controller
                     'points_earned'    => $pointsEarned,
                     'payment_method'   => $booking->payment_method,
                     'payment_provider' => $booking->payment_provider,
+                    'snap_token'       => $booking->snap_token,
                     'status'           => $booking->status,
                     'remaining_points' => $user ? (int) $user->fresh()->points : 0,
                 ],
@@ -263,8 +302,8 @@ class BookingController extends Controller
         });
     }
 
-    /**
-     * Simulasi konfirmasi pembayaran non-cash oleh pelanggan (PATCH /reservasi/{booking:booking_code}/pay)
+        /**
+     * Verifikasi status pembayaran non-cash langsung ke API Midtrans (PATCH /reservasi/{booking:booking_code}/pay)
      */
     public function simulatePay(Request $request, Booking $booking): JsonResponse
     {
@@ -275,31 +314,101 @@ class BookingController extends Controller
             ], 403);
         }
 
-        if ($booking->status !== 'pending_payment') {
+        if ($booking->status === 'verified') {
             return response()->json([
-                'success' => false,
-                'message' => 'Status transaksi tidak dapat diproses.',
-            ], 422);
-        }
-
-        $booking->update([
-            'status' => 'waiting_verification',
-        ]);
-
-        if ($booking->user_id) {
-            BookingNotification::create([
-                'user_id'     => $booking->user_id,
-                'booking_id'  => $booking->id,
-                'type'        => 'info',
-                'title'       => 'Menunggu Verifikasi Admin',
-                'description' => "Pembayaran reservasi {$booking->booking_code} sedang menunggu verifikasi admin.",
+                'success'          => true,
+                'payment_status'   => 'verified',
+                'message'          => 'Pembayaran sudah terverifikasi!',
+                'remaining_points' => $booking->user ? (int) $booking->user->fresh()->points : 0,
+                'data'             => $booking->fresh('space'),
             ]);
         }
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Pembayaran berhasil dikonfirmasi dan menunggu verifikasi admin.',
-            'data'    => $booking->fresh('space'),
-        ]);
+        if ($booking->status === 'cancelled') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Transaksi ini sudah dibatalkan.',
+            ], 422);
+        }
+
+        $paymentType = null;
+
+        // Cek status pembayaran asli ke server Midtrans jika tagihan > Rp0
+        if ((int) $booking->total_price > 0) {
+            $statusUrl = config('services.midtrans.is_production')
+                ? "https://api.midtrans.com/v2/{$booking->booking_code}/status"
+                : "https://api.sandbox.midtrans.com/v2/{$booking->booking_code}/status";
+
+            $midtransResponse = Http::withBasicAuth(config('services.midtrans.server_key'), '')
+                ->acceptJson()
+                ->get($statusUrl);
+
+            $transactionStatus = $midtransResponse->json('transaction_status');
+            $fraudStatus       = $midtransResponse->json('fraud_status');
+            $paymentType       = $midtransResponse->json('payment_type');
+
+            $isPaid = $transactionStatus === 'settlement'
+                || ($transactionStatus === 'capture' && $fraudStatus !== 'challenge');
+
+            if (in_array($transactionStatus, ['deny', 'cancel', 'expire'], true)) {
+                $booking->update(['status' => 'cancelled']);
+
+                return response()->json([
+                    'success'        => false,
+                    'payment_status' => 'cancelled',
+                    'message'        => 'Pembayaran dibatalkan atau telah kadaluarsa di Midtrans.',
+                ], 422);
+            }
+
+            if (!$isPaid) {
+                return response()->json([
+                    'success'        => false,
+                    'payment_status' => 'pending',
+                    'message'        => 'Pembayaran belum selesai di Midtrans. Silakan selesaikan pembayaran terlebih dahulu.',
+                ], 202);
+            }
+        }
+
+        // Jika sudah LUNAS di Midtrans (atau Rp0 karena 100% pakai poin), verifikasi otomatis!
+        return DB::transaction(function () use ($booking, $paymentType) {
+            $lockedBooking = Booking::with(['user', 'space'])
+                ->lockForUpdate()
+                ->findOrFail($booking->id);
+
+            if ($lockedBooking->status !== 'verified') {
+                $providerLabel = $paymentType
+                    ? 'Midtrans (' . strtoupper(str_replace('_', ' ', $paymentType)) . ')'
+                    : $lockedBooking->payment_provider;
+
+                $lockedBooking->update([
+                    'status'           => 'verified',
+                    'verified_at'      => now(),
+                    'payment_provider' => $providerLabel,
+                ]);
+
+                if ($lockedBooking->user && $lockedBooking->points_earned > 0) {
+                    $lockedBooking->user->increment('points', (int) $lockedBooking->points_earned);
+                }
+
+                if ($lockedBooking->user_id) {
+                    $spaceLabel = $lockedBooking->space?->name ?? 'Ruangan';
+                    BookingNotification::create([
+                        'user_id'     => $lockedBooking->user_id,
+                        'booking_id'  => $lockedBooking->id,
+                        'type'        => 'success',
+                        'title'       => 'Pembayaran Terverifikasi!',
+                        'description' => "Pembayaran Midtrans untuk reservasi {$lockedBooking->booking_code} ({$spaceLabel}) berhasil diverifikasi otomatis.",
+                    ]);
+                }
+            }
+
+            return response()->json([
+                'success'          => true,
+                'payment_status'   => 'verified',
+                'message'          => 'Pembayaran berhasil diverifikasi otomatis oleh Midtrans!',
+                'remaining_points' => $lockedBooking->user ? (int) $lockedBooking->user->fresh()->points : 0,
+                'data'             => $lockedBooking->fresh('space'),
+            ]);
+        });
     }
 }
