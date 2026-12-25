@@ -399,7 +399,6 @@
 
                     <div class="flex flex-col justify-between gap-2 border-t border-slate-100 px-6 py-3.5 text-xs text-slate-400 sm:flex-row">
                         <span id="inventoryCountLabel">Menampilkan {{ $totalUnits }} dari {{ $totalUnits }} unit</span>
-                        <span>Perubahan status dan tarif langsung tersimpan ke MySQL &amp; tersinkron ke Denah.</span>
                     </div>
                 </section>
             </main>

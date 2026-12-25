@@ -1,10 +1,7 @@
 const bookingForm = document.getElementById("bookingForm");
-const spaceType = document.getElementById("spaceType");
 const durationInput = document.getElementById("duration");
 const bookingDate = document.getElementById("bookingDate");
 const startTime = document.getElementById("startTime");
-const noncashOptions = document.getElementById("noncashOptions");
-const paymentProvider = document.getElementById("paymentProvider");
 const bookingResult = document.getElementById("bookingResult");
 const simulatePaymentButton = document.getElementById("simulatePaymentButton");
 const submitBookingButton = document.getElementById("submitBookingButton");
@@ -75,9 +72,11 @@ const isSelectedMeeting = Boolean(
     (selectedUnitId !== null && String(selectedUnitId).toUpperCase().startsWith("MR-"))
 );
 
+const selectedSpaceType = isSelectedMeeting ? "meeting" : "individual";
+
 function getSelectedSpaceLabel() {
     if (selectedUnitId === null) {
-        return (spaceNames[spaceType.value] || "Individual Desk") + " (Otomatis pilih unit kosong)";
+        return (spaceNames[selectedSpaceType] || "Individual Desk") + " (Otomatis pilih unit kosong)";
     }
 
     if (serverSelectedSpace && serverSelectedSpace.name) {
@@ -100,7 +99,8 @@ function getSelectedPrice() {
         return Number(deskSelection.customPrice);
     }
 
-    return Number(spaceType.options[spaceType.selectedIndex].dataset.price);
+    const defaultPrices = serverConfig.defaultPrices || { individual: 15000, meeting: 40000 };
+    return Number(defaultPrices[selectedSpaceType] || 15000);
 }
 
 // ==========================================
@@ -220,12 +220,6 @@ function updateSummary() {
 // ==========================================
 
 function updatePaymentView() {
-    const selectedMethod = document.querySelector(
-        'input[name="paymentMethod"]:checked'
-    ).value;
-
-    noncashOptions.classList.toggle("hidden", selectedMethod !== "noncash");
-
     document.querySelectorAll(".payment-option").forEach(function (option) {
         const radio = option.querySelector("input");
         option.classList.toggle("border-red-500", radio.checked);
@@ -250,11 +244,6 @@ function setTodayAsMinimum() {
     bookingDate.value = (selectedDate && selectedDate >= today) ? selectedDate : today;
 
     if (deskSelection) {
-        spaceType.value = isSelectedMeeting ? "meeting" : "individual";
-        if (selectedUnitId !== null) {
-            spaceType.disabled = true;
-        }
-
         if (deskSelection.time) {
             startTime.value = deskSelection.time;
         }
@@ -285,7 +274,6 @@ function setTodayAsMinimum() {
     durationInput.disabled = false;
 }
 
-spaceType.addEventListener("change", updateSummary);
 durationInput.addEventListener("change", updateSummary);
 document.querySelectorAll('input[name="paymentMethod"]').forEach(function (radio) {
     radio.addEventListener("change", updatePaymentView);
@@ -304,7 +292,7 @@ bookingForm.addEventListener("submit", async function (event) {
     const time = startTime.value;
     const duration = Number(durationInput.value);
     const method = document.querySelector('input[name="paymentMethod"]:checked').value;
-    const provider = method === "cash" ? "Cash (bayar di lokasi)" : paymentProvider.value;
+    const provider = method === "cash" ? "Cash (bayar di lokasi)" : "Midtrans (Non-cash)";
     const reward = calculateReward();
 
     if (!name || !email || !date || !time) {
@@ -350,7 +338,7 @@ bookingForm.addEventListener("submit", async function (event) {
             },
             body: JSON.stringify({
                 unit_id: selectedUnitId !== null ? String(selectedUnitId) : null,
-                space_type: isSelectedMeeting ? "meeting" : spaceType.value,
+                space_type: selectedSpaceType,
                 customer_name: name,
                 customer_email: email,
                 booking_date: date,

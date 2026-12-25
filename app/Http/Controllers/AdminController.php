@@ -176,10 +176,12 @@ class AdminController extends Controller
 
     /**
      * Menampilkan halaman Manajemen Transaksi & Monitoring 88 Unit (/admin/transaksi)
+     * Daftar Transaksi Reservasi menggunakan page-based pagination (10 data per halaman).
      */
     public function transaksi(Request $request): View|JsonResponse
     {
-        $transactions = $this->getFormattedTransactions();
+        $transactions          = $this->getFormattedTransactions();
+        $paginatedTransactions = $this->getPaginatedTransactions($request, 10);
 
         $spaces = Space::orderBy('id')->get()->map(fn (Space $space) => [
             'id'              => $space->id,
@@ -195,13 +197,15 @@ class AdminController extends Controller
             return response()->json([
                 'success'      => true,
                 'transactions' => $transactions,
+                'paginated'    => $paginatedTransactions,
                 'spaces'       => $spaces,
             ]);
         }
 
         return view('admin.transaksi', [
-            'transactions' => $transactions,
-            'spaces'       => $spaces,
+            'transactions'          => $transactions,
+            'paginatedTransactions' => $paginatedTransactions,
+            'spaces'                => $spaces,
         ]);
     }
 
@@ -398,34 +402,85 @@ class AdminController extends Controller
         ]);
     }
 
+    private function formatTransaction(Booking $booking): array
+    {
+        return [
+            'db_id'            => $booking->id,
+            'booking_code'     => $booking->booking_code,
+            'customer_name'    => $booking->customer_name,
+            'customer_email'   => $booking->customer_email ?? '-',
+            'unit_id'          => $booking->space?->unit_id ?? '-',
+            'space_code'       => $booking->space?->code ?? '-',
+            'space_name'       => $booking->space?->name ?? 'Ruangan',
+            'category'         => $booking->space?->category ?? '-',
+            'date'             => $booking->booking_date?->format('Y-m-d'),
+            'start_time'       => substr((string) $booking->start_time, 0, 5),
+            'end_time'         => substr((string) $booking->end_time, 0, 5),
+            'duration'         => (int) $booking->duration,
+            'payment_method'   => $booking->payment_method,
+            'payment_provider' => $booking->payment_provider ?? '-',
+            'total_price'      => (int) $booking->total_price,
+            'points_earned'    => (int) $booking->points_earned,
+            'status'           => $booking->status,
+            'status_label'     => $this->formatStatusLabel($booking->status),
+            'created_at'       => $booking->created_at?->toIso8601String(),
+            'verified_at'      => $booking->verified_at?->toIso8601String(),
+        ];
+    }
+
     private function getFormattedTransactions()
     {
         return Booking::with('space')
             ->latest()
             ->get()
-            ->map(fn (Booking $booking) => [
-                'db_id'            => $booking->id,
-                'booking_code'     => $booking->booking_code,
-                'customer_name'    => $booking->customer_name,
-                'customer_email'   => $booking->customer_email ?? '-',
-                'unit_id'          => $booking->space?->unit_id ?? '-',
-                'space_code'       => $booking->space?->code ?? '-',
-                'space_name'       => $booking->space?->name ?? 'Ruangan',
-                'category'         => $booking->space?->category ?? '-',
-                'date'             => $booking->booking_date?->format('Y-m-d'),
-                'start_time'       => substr((string) $booking->start_time, 0, 5),
-                'end_time'         => substr((string) $booking->end_time, 0, 5),
-                'duration'         => (int) $booking->duration,
-                'payment_method'   => $booking->payment_method,
-                'payment_provider' => $booking->payment_provider ?? '-',
-                'total_price'      => (int) $booking->total_price,
-                'points_earned'    => (int) $booking->points_earned,
-                'status'           => $booking->status,
-                'status_label'     => $this->formatStatusLabel($booking->status),
-                'created_at'       => $booking->created_at?->toIso8601String(),
-                'verified_at'      => $booking->verified_at?->toIso8601String(),
-            ])
+            ->map(fn (Booking $booking) => $this->formatTransaction($booking))
             ->values();
+    }
+
+    private function getPaginatedTransactions(Request $request, int $perPage = 10): array
+    {
+        $query = Booking::with('space')->latest();
+
+        $status = trim((string) $request->query('status', 'all'));
+        if ($status !== '' && $status !== 'all') {
+            $query->where('status', $status);
+        }
+
+        $search = trim((string) $request->query('search', ''));
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('booking_code', 'like', "%{$search}%")
+                    ->orWhere('customer_name', 'like', "%{$search}%")
+                    ->orWhere('customer_email', 'like', "%{$search}%")
+                    ->orWhereHas('space', function ($spaceQuery) use ($search) {
+                        $spaceQuery->where('name', 'like', "%{$search}%")
+                            ->orWhere('code', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        $requestedPage = max(1, (int) $request->query('page', 1));
+        $paginator     = $query->paginate($perPage, ['*'], 'page', $requestedPage)->withQueryString();
+
+        if ($requestedPage > $paginator->lastPage() && $paginator->lastPage() >= 1) {
+            $paginator = $query->paginate($perPage, ['*'], 'page', $paginator->lastPage())->withQueryString();
+        }
+
+        $items = $paginator->getCollection()
+            ->map(fn (Booking $booking) => $this->formatTransaction($booking))
+            ->values();
+
+        return [
+            'items'      => $items,
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page'    => $paginator->lastPage(),
+                'per_page'     => $paginator->perPage(),
+                'total'        => $paginator->total(),
+                'from'         => $paginator->firstItem() ?? 0,
+                'to'           => $paginator->lastItem() ?? 0,
+            ],
+        ];
     }
 
     private function formatStatusLabel(string $status): string
@@ -449,6 +504,7 @@ class AdminController extends Controller
                 'success'      => $success,
                 'message'      => $message,
                 'transactions' => $this->getFormattedTransactions(),
+                'paginated'    => $this->getPaginatedTransactions($request, 10),
             ], $statusCode);
         }
 

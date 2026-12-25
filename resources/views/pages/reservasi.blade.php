@@ -55,19 +55,6 @@
                         </div>
                     </div>
 
-                    <div>
-                        <label for="spaceType" class="mb-2 block text-xs font-semibold text-slate-600">Pilih tipe tempat</label>
-                        <select id="spaceType" required
-                            class="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100">
-                            @foreach ($spaceTypes as $type)
-                                <option value="{{ $type['value'] }}" data-price="{{ $type['price'] }}">
-                                    {{ $type['label'] }}
-                                </option>
-                            @endforeach
-                        </select>
-                        <p class="mt-2 text-[11px] text-slate-400">Harga mengikuti informasi tipe tempat pada halaman Beranda.</p>
-                    </div>
-
                     <div class="grid gap-5 sm:grid-cols-3">
                         <div>
                             <label for="bookingDate" class="mb-2 block text-xs font-semibold text-slate-600">Tanggal</label>
@@ -186,17 +173,6 @@
                                     <span class="block text-[11px] text-slate-500">QRIS / transfer / e-wallet</span>
                                 </span>
                             </label>
-                        </div>
-
-                        <div id="noncashOptions" class="mt-4 hidden">
-                            <label for="paymentProvider" class="mb-2 block text-xs font-semibold text-slate-600">Pilih pembayaran non-cash</label>
-                            <select id="paymentProvider"
-                                class="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100">
-                                <option value="QRIS">QRIS</option>
-                                <option value="Transfer Bank">Transfer Bank</option>
-                                <option value="E-wallet">E-wallet (GoPay / OVO / ShopeePay)</option>
-                            </select>
-                           <p class="mt-2 text-[11px] text-slate-400">Pembayaran non-cash diproses secara aman melalui Midtrans Payment Gateway.</p>
                         </div>
                     </div>
 
@@ -341,6 +317,10 @@
             userPoints: @json($userPoints ?? 0),
             userEmail: @json(auth()->user()?->email),
             selectedSpace: @json($selectedSpace),
+            defaultPrices: {
+                individual: @json($spaceTypes[0]['price'] ?? 15000),
+                meeting: @json($spaceTypes[1]['price'] ?? 40000),
+            },
             queryParams: {
                 unit_id: @json(request('unit_id')),
                 date: @json(request('date')),

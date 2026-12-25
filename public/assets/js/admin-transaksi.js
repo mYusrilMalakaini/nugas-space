@@ -2,18 +2,37 @@ const serverData = window.ADMIN_TRANSAKSI_DATA || {};
 const csrfToken =
     document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
 
+const PER_PAGE = 10;
+
 let transactionsState = Array.isArray(serverData.transactions)
     ? serverData.transactions
     : [];
+
+let paginatedItems = Array.isArray(serverData.paginated?.items)
+    ? serverData.paginated.items
+    : transactionsState.slice(0, PER_PAGE);
+
+let paginationMeta = serverData.paginated?.pagination || {
+    current_page: 1,
+    last_page: Math.max(1, Math.ceil(transactionsState.length / PER_PAGE)),
+    per_page: PER_PAGE,
+    total: transactionsState.length,
+    from: transactionsState.length ? 1 : 0,
+    to: Math.min(PER_PAGE, transactionsState.length)
+};
 
 let spacesState = Array.isArray(serverData.spaces)
     ? serverData.spaces
     : [];
 
+let searchDebounceTimer = null;
+let latestPageRequestId = 0;
+
 const tableBody = document.getElementById("transactionTable");
 const searchInput = document.getElementById("searchInput");
 const statusFilter = document.getElementById("statusFilter");
 const refreshButton = document.getElementById("refreshButton");
+const paginationControls = document.getElementById("paginationControls");
 
 function money(value) {
     return (
@@ -188,6 +207,147 @@ function renderUnitMonitoring() {
         .join("");
 }
 
+function buildQueryParams(page) {
+    const params = new URLSearchParams();
+    params.set("page", String(Math.max(1, Number(page) || 1)));
+
+    const query = searchInput.value.trim();
+    if (query) {
+        params.set("search", query);
+    }
+
+    const status = statusFilter.value;
+    if (status && status !== "all") {
+        params.set("status", status);
+    }
+
+    return params;
+}
+
+function renderPaginationControls() {
+    if (!paginationControls) return;
+
+    const currentPage = Math.max(1, Number(paginationMeta.current_page || 1));
+    const lastPage = Math.max(1, Number(paginationMeta.last_page || 1));
+    const total = Number(paginationMeta.total || 0);
+
+    if (total === 0) {
+        paginationControls.innerHTML = "";
+        return;
+    }
+
+    const isFirst = currentPage <= 1;
+    const isLast = currentPage >= lastPage;
+
+    const navBtnClass = (disabled) =>
+        "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition " +
+        (disabled
+            ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-300"
+            : "cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-600");
+
+    // Tampilkan maksimal 5 nomor halaman di sekitar halaman aktif
+    let startPage = Math.max(1, currentPage - 2);
+    let endPage = Math.min(lastPage, startPage + 4);
+    if (endPage - startPage < 4) {
+        startPage = Math.max(1, endPage - 4);
+    }
+
+    let pageButtonsHTML = "";
+    for (let p = startPage; p <= endPage; p++) {
+        const isActive = p === currentPage;
+        pageButtonsHTML +=
+            '<button type="button" data-page="' +
+            p +
+            '" ' +
+            (isActive ? 'aria-current="page" ' : "") +
+            'class="min-w-[32px] rounded-lg border px-2.5 py-1.5 text-center text-xs font-semibold transition ' +
+            (isActive
+                ? "border-red-600 bg-red-600 text-white shadow-xs"
+                : "cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-600") +
+            '">' +
+            p +
+            "</button>";
+    }
+
+    paginationControls.innerHTML =
+        '<button type="button" data-page="1" ' +
+        (isFirst ? "disabled " : "") +
+        'class="' +
+        navBtnClass(isFirst) +
+        '"><i class="fa-solid fa-angles-left text-[10px]"></i><span>First</span></button>' +
+        '<button type="button" data-page="' +
+        Math.max(1, currentPage - 1) +
+        '" ' +
+        (isFirst ? "disabled " : "") +
+        'class="' +
+        navBtnClass(isFirst) +
+        '"><i class="fa-solid fa-angle-left text-[10px]"></i><span>Previous</span></button>' +
+        pageButtonsHTML +
+        '<button type="button" data-page="' +
+        Math.min(lastPage, currentPage + 1) +
+        '" ' +
+        (isLast ? "disabled " : "") +
+        'class="' +
+        navBtnClass(isLast) +
+        '"><span>Next</span><i class="fa-solid fa-angle-right text-[10px]"></i></button>' +
+        '<button type="button" data-page="' +
+        lastPage +
+        '" ' +
+        (isLast ? "disabled " : "") +
+        'class="' +
+        navBtnClass(isLast) +
+        '"><span>Last</span><i class="fa-solid fa-angles-right text-[10px]"></i></button>';
+}
+
+async function fetchTransactionsPage(page = 1, syncUrl = true) {
+    const requestId = ++latestPageRequestId;
+    const params = buildQueryParams(page);
+    const baseUrl = serverData.listUrl || "/admin/transaksi";
+    const requestUrl = `${baseUrl}?${params.toString()}`;
+
+    try {
+        const response = await fetch(requestUrl, {
+            headers: {
+                Accept: "application/json",
+                "X-Requested-With": "XMLHttpRequest"
+            }
+        });
+        const payload = await response.json();
+
+        if (requestId !== latestPageRequestId) return;
+
+        if (response.ok && payload.success) {
+            if (Array.isArray(payload.transactions)) {
+                transactionsState = payload.transactions;
+            }
+            if (Array.isArray(payload.spaces)) {
+                spacesState = payload.spaces;
+            }
+            if (payload.paginated) {
+                paginatedItems = Array.isArray(payload.paginated.items)
+                    ? payload.paginated.items
+                    : [];
+                if (payload.paginated.pagination) {
+                    paginationMeta = payload.paginated.pagination;
+                }
+            }
+
+            if (syncUrl && window.history && window.history.replaceState) {
+                const urlParams = buildQueryParams(paginationMeta.current_page);
+                if (urlParams.get("page") === "1" && !urlParams.has("search") && !urlParams.has("status")) {
+                    window.history.replaceState({}, "", baseUrl);
+                } else {
+                    window.history.replaceState({}, "", `${baseUrl}?${urlParams.toString()}`);
+                }
+            }
+
+            render();
+        }
+    } catch (error) {
+        console.error("Gagal memuat halaman transaksi:", error);
+    }
+}
+
 function render() {
     const activeTransactions = transactionsState.filter(
         (item) => item.status !== "cancelled"
@@ -233,27 +393,11 @@ function render() {
     document.getElementById("reportPeriod").textContent =
         "Diperbarui " + new Date().toLocaleString("id-ID");
 
-    const query = searchInput.value.trim().toLowerCase();
-    const filter = statusFilter.value;
-
-    const filtered = transactionsState.filter((item) => {
-        const matchQuery = [
-            item.booking_code,
-            item.customer_name,
-            item.customer_email,
-            item.space_name,
-            item.space_code
-        ].some((value) => String(value || "").toLowerCase().includes(query));
-
-        const matchStatus = filter === "all" || item.status === filter;
-        return matchQuery && matchStatus;
-    });
-
-    if (!filtered.length) {
+    if (!paginatedItems.length) {
         tableBody.innerHTML =
             '<tr><td colspan="6" class="px-5 py-12 text-center text-slate-400">Tidak ada transaksi yang cocok. Buat reservasi baru dari halaman Reservasi untuk melihat data di sini.</td></tr>';
     } else {
-        tableBody.innerHTML = filtered
+        tableBody.innerHTML = paginatedItems
             .map((item) => {
                 const schedule =
                     escapeHTML(item.date) +
@@ -346,13 +490,18 @@ function render() {
             .join("");
     }
 
-    document.getElementById("tableCount").textContent =
-        "Menampilkan " +
-        filtered.length +
-        " dari " +
-        transactionsState.length +
-        " transaksi";
+    const totalFiltered = Number(paginationMeta.total || 0);
+    const fromItem = Number(paginationMeta.from || 0);
+    const toItem = Number(paginationMeta.to || 0);
+    const currentPage = Number(paginationMeta.current_page || 1);
+    const lastPage = Number(paginationMeta.last_page || 1);
 
+    document.getElementById("tableCount").textContent =
+        totalFiltered > 0
+            ? `Menampilkan ${fromItem}–${toItem} dari ${totalFiltered} transaksi (Halaman ${currentPage} dari ${lastPage})`
+            : "Menampilkan 0 transaksi";
+
+    renderPaginationControls();
     renderUnitMonitoring();
 }
 
@@ -363,11 +512,14 @@ async function sendTransactionAction(url, confirmMessage, button) {
     button.disabled = true;
     button.textContent = "...";
 
+    const queryString = buildQueryParams(paginationMeta.current_page).toString();
+    const actionUrl = `${url}?${queryString}`;
+
     try {
-        const response = await fetch(url, {
+        const response = await fetch(actionUrl, {
             method: "PATCH",
             headers: {
-                "Accept": "application/json",
+                Accept: "application/json",
                 "X-CSRF-TOKEN": csrfToken
             }
         });
@@ -378,6 +530,10 @@ async function sendTransactionAction(url, confirmMessage, button) {
             alert(payload.message || "Gagal memproses transaksi.");
             if (Array.isArray(payload.transactions)) {
                 transactionsState = payload.transactions;
+                if (payload.paginated) {
+                    paginatedItems = payload.paginated.items || [];
+                    paginationMeta = payload.paginated.pagination || paginationMeta;
+                }
                 render();
             } else {
                 button.disabled = false;
@@ -388,6 +544,10 @@ async function sendTransactionAction(url, confirmMessage, button) {
 
         if (Array.isArray(payload.transactions)) {
             transactionsState = payload.transactions;
+        }
+        if (payload.paginated) {
+            paginatedItems = payload.paginated.items || [];
+            paginationMeta = payload.paginated.pagination || paginationMeta;
         }
         render();
     } catch (error) {
@@ -433,6 +593,18 @@ tableBody.addEventListener("click", function (event) {
     }
 });
 
+if (paginationControls) {
+    paginationControls.addEventListener("click", function (event) {
+        const btn = event.target.closest("button[data-page]");
+        if (!btn || btn.disabled) return;
+
+        const targetPage = Number(btn.dataset.page);
+        if (!targetPage || targetPage === Number(paginationMeta.current_page)) return;
+
+        fetchTransactionsPage(targetPage, true);
+    });
+}
+
 if (refreshButton) {
     refreshButton.addEventListener("click", async function () {
         const originalHTML = refreshButton.innerHTML;
@@ -440,19 +612,7 @@ if (refreshButton) {
         refreshButton.textContent = "Memuat...";
 
         try {
-            const response = await fetch(serverData.listUrl || "/admin/transaksi", {
-                headers: {
-                    "Accept": "application/json"
-                }
-            });
-            const payload = await response.json();
-            if (response.ok && payload.success) {
-                transactionsState = payload.transactions || [];
-                spacesState = payload.spaces || spacesState;
-                render();
-            }
-        } catch (error) {
-            console.error("Gagal memuat ulang data transaksi:", error);
+            await fetchTransactionsPage(paginationMeta.current_page || 1, false);
         } finally {
             refreshButton.disabled = false;
             refreshButton.innerHTML = originalHTML;
@@ -460,8 +620,16 @@ if (refreshButton) {
     });
 }
 
-searchInput.addEventListener("input", render);
-statusFilter.addEventListener("change", render);
+searchInput.addEventListener("input", function () {
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(function () {
+        fetchTransactionsPage(1, true);
+    }, 250);
+});
+
+statusFilter.addEventListener("change", function () {
+    fetchTransactionsPage(1, true);
+});
 
 const monitorDate = document.getElementById("monitorDate");
 const now = new Date();

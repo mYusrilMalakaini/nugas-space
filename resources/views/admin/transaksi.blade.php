@@ -30,7 +30,7 @@
             <div class="mt-6 border-t border-white/10 pt-5 lg:mt-auto">
                 <div class="mb-4 hidden text-xs text-slate-500 lg:block">
                     <p class="font-semibold text-slate-300">Urban Space Admin</p>
-                    <p class="mt-1">Laravel Blade Frontend</p>
+                    <p class="mt-1">Urban Space</p>
                 </div>
                 <form action="{{ route('logout') }}" method="POST">
                     @csrf
@@ -159,13 +159,13 @@
                         <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
                             <div><h2 class="font-bold">Daftar Transaksi Reservasi</h2><p class="mt-1 text-xs text-slate-400">Verifikasi pembayaran dan pantau status setiap pemesanan.</p></div>
                             <div class="flex flex-col gap-2 sm:flex-row">
-                                <div class="relative"><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400"></i><input id="searchInput" type="search" placeholder="Cari nama / email / kode..." class="w-full rounded-lg border border-slate-200 py-2.5 pl-9 pr-3 text-xs outline-none focus:border-red-400 sm:w-56"></div>
+                                <div class="relative"><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400"></i><input id="searchInput" type="search" value="{{ request('search', '') }}" placeholder="Cari nama / email / kode..." class="w-full rounded-lg border border-slate-200 py-2.5 pl-9 pr-3 text-xs outline-none focus:border-red-400 sm:w-56"></div>
                                 <select id="statusFilter" class="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-red-400">
-                                    <option value="all">Semua status</option>
-                                    <option value="pending_payment">Menunggu pembayaran</option>
-                                    <option value="waiting_verification">Menunggu verifikasi</option>
-                                    <option value="verified">Terverifikasi</option>
-                                    <option value="cancelled">Dibatalkan</option>
+                                    <option value="all" @selected(request('status', 'all') === 'all')>Semua status</option>
+                                    <option value="pending_payment" @selected(request('status') === 'pending_payment')>Menunggu pembayaran</option>
+                                    <option value="waiting_verification" @selected(request('status') === 'waiting_verification')>Menunggu verifikasi</option>
+                                    <option value="verified" @selected(request('status') === 'verified')>Terverifikasi</option>
+                                    <option value="cancelled" @selected(request('status') === 'cancelled')>Dibatalkan</option>
                                 </select>
                             </div>
                         </div>
@@ -180,7 +180,10 @@
                             </tbody>
                         </table>
                     </div>
-                    <div class="flex flex-col justify-between gap-2 border-t border-slate-100 px-5 py-4 text-xs text-slate-400 sm:flex-row"><span id="tableCount">Menampilkan 0 transaksi</span><span>Terhubung langsung ke database MySQL (Eloquent ORM).</span></div>
+                    <div class="flex flex-col items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 text-xs sm:flex-row">
+                        <span id="tableCount" class="text-slate-500">Menampilkan 0 transaksi</span>
+                        <nav id="paginationControls" aria-label="Navigasi Halaman Transaksi" class="flex flex-wrap items-center justify-center gap-1.5"></nav>
+                    </div>
                 </section>
             </div>
         </main>
@@ -191,6 +194,7 @@
     <script>
         window.ADMIN_TRANSAKSI_DATA = {
             transactions: @json($transactions ?? []),
+            paginated: @json($paginatedTransactions ?? null),
             spaces: @json($spaces ?? []),
             listUrl: @json(route('admin.transaksi')),
             verifyUrlTemplate: @json(url('/admin/transaksi/__ID__/verify')),
