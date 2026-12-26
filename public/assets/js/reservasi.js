@@ -48,6 +48,13 @@ try {
 
 const queryParams = serverConfig.queryParams || {};
 const serverSelectedSpace = serverConfig.selectedSpace || null;
+const allSpaces = Array.isArray(serverConfig.spaces) ? serverConfig.spaces : [];
+
+const directSpaceSelector = document.getElementById("directSpaceSelector");
+const directSpaceType = document.getElementById("directSpaceType");
+const directUnitSelect = document.getElementById("directUnitSelect");
+const selectedNotice = document.getElementById("selectedDeskNotice");
+const selectedSummary = document.getElementById("selectedDeskSummary");
 
 const deskSelection = (serverSelectedSpace || queryParams.unit_id)
     ? {
@@ -63,27 +70,102 @@ const deskSelection = (serverSelectedSpace || queryParams.unit_id)
     }
     : pendingBooking;
 
-const selectedUnitId = deskSelection
+let selectedUnitId = deskSelection
     ? (deskSelection.deskNumber ?? deskSelection.unitId ?? null)
     : null;
 
-const isSelectedMeeting = Boolean(
+const hasPreselectedUnit = selectedUnitId !== null && String(selectedUnitId).trim() !== "";
+
+let selectedSpaceType = (
     (deskSelection && deskSelection.spaceKey === "meeting") ||
     (selectedUnitId !== null && String(selectedUnitId).toUpperCase().startsWith("MR-"))
+)
+    ? "meeting"
+    : "individual";
+
+let selectedDirectSpace = serverSelectedSpace || (
+    selectedUnitId !== null
+        ? allSpaces.find((s) => String(s.unit_id).toUpperCase() === String(selectedUnitId).toUpperCase()) || null
+        : null
 );
 
-const selectedSpaceType = isSelectedMeeting ? "meeting" : "individual";
+function populateDirectUnitOptions() {
+    if (!directUnitSelect) return;
+
+    const targetCategory = selectedSpaceType === "meeting" ? "Meeting Room" : "Individual Desk";
+    const matchingSpaces = allSpaces.filter((s) => s.category === targetCategory);
+
+    directUnitSelect.innerHTML = '<option value="">Otomatis pilih unit kosong</option>';
+
+    matchingSpaces.forEach(function (space) {
+        const option = document.createElement("option");
+        option.value = String(space.unit_id);
+        const isMaint = space.status === "maintenance";
+        option.disabled = isMaint;
+        option.textContent =
+            `${space.name} (${space.code}) • ${space.floor}` +
+            (isMaint ? " — Maintenance" : "");
+        directUnitSelect.appendChild(option);
+    });
+
+    if (selectedUnitId !== null && matchingSpaces.some((s) => String(s.unit_id).toUpperCase() === String(selectedUnitId).toUpperCase())) {
+        directUnitSelect.value = String(selectedUnitId);
+    } else {
+        directUnitSelect.value = "";
+        if (!hasPreselectedUnit) {
+            selectedUnitId = null;
+            selectedDirectSpace = null;
+        }
+    }
+}
+
+function initDirectSpaceSelector() {
+    if (!directSpaceSelector || !directSpaceType || !directUnitSelect) return;
+
+    if (hasPreselectedUnit) {
+        directSpaceSelector.classList.add("hidden");
+        return;
+    }
+
+    directSpaceSelector.classList.remove("hidden");
+    directSpaceType.value = selectedSpaceType;
+    populateDirectUnitOptions();
+
+    directSpaceType.addEventListener("change", function () {
+        selectedSpaceType = this.value === "meeting" ? "meeting" : "individual";
+        selectedUnitId = null;
+        selectedDirectSpace = null;
+        populateDirectUnitOptions();
+        updateSummary();
+        updateSelectedDeskNotice();
+    });
+
+    directUnitSelect.addEventListener("change", function () {
+        const val = this.value.trim();
+        if (!val) {
+            selectedUnitId = null;
+            selectedDirectSpace = null;
+        } else {
+            selectedUnitId = val;
+            selectedDirectSpace =
+                allSpaces.find((s) => String(s.unit_id).toUpperCase() === val.toUpperCase()) || null;
+        }
+        updateSummary();
+        updateSelectedDeskNotice();
+    });
+}
 
 function getSelectedSpaceLabel() {
-    if (selectedUnitId === null) {
+    if (selectedUnitId === null || String(selectedUnitId).trim() === "") {
         return (spaceNames[selectedSpaceType] || "Individual Desk") + " (Otomatis pilih unit kosong)";
     }
 
-    if (serverSelectedSpace && serverSelectedSpace.name) {
-        return serverSelectedSpace.name + " (" + serverSelectedSpace.code + ")";
+    const activeSpace = selectedDirectSpace || serverSelectedSpace;
+    if (activeSpace && activeSpace.name) {
+        return activeSpace.name + " (" + activeSpace.code + ")";
     }
 
-    if (isSelectedMeeting) {
+    if (selectedSpaceType === "meeting" || String(selectedUnitId).toUpperCase().startsWith("MR-")) {
         return "Meeting Room - " + String(selectedUnitId).toUpperCase();
     }
 
@@ -91,16 +173,47 @@ function getSelectedSpaceLabel() {
 }
 
 function getSelectedPrice() {
-    if (serverSelectedSpace && Number(serverSelectedSpace.price) > 0) {
-        return Number(serverSelectedSpace.price);
+    const activeSpace = selectedDirectSpace || serverSelectedSpace;
+    if (activeSpace && Number(activeSpace.price) > 0) {
+        return Number(activeSpace.price);
     }
 
-    if (deskSelection && Number(deskSelection.customPrice) > 0) {
+    if (hasPreselectedUnit && deskSelection && Number(deskSelection.customPrice) > 0) {
         return Number(deskSelection.customPrice);
     }
 
     const defaultPrices = serverConfig.defaultPrices || { individual: 15000, meeting: 40000 };
     return Number(defaultPrices[selectedSpaceType] || 15000);
+}
+
+function formatEndTime(startTimeStr, durationHours) {
+    if (!startTimeStr || !/^\d{2}:\d{2}$/.test(startTimeStr)) return "";
+    const parts = startTimeStr.split(":").map(Number);
+    const totalMinutes = (parts[0] || 0) * 60 + (parts[1] || 0) + Number(durationHours || 0) * 60;
+    const endH = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
+    const endM = String(totalMinutes % 60).padStart(2, "0");
+    return `${endH}:${endM}`;
+}
+
+function updateSelectedDeskNotice() {
+    if (!selectedNotice || !selectedSummary) return;
+
+    if (selectedUnitId === null || String(selectedUnitId).trim() === "") {
+        selectedNotice.classList.add("hidden");
+        return;
+    }
+
+    const dateVal = bookingDate ? bookingDate.value : "";
+    const timeVal = startTime ? startTime.value : "";
+    const durVal = durationInput ? Number(durationInput.value || 1) : 1;
+    const endTimeStr = formatEndTime(timeVal, durVal);
+
+    selectedNotice.classList.remove("hidden");
+    selectedSummary.textContent =
+        getSelectedSpaceLabel() +
+        (dateVal ? " • " + dateVal : "") +
+        (timeVal ? " • " + timeVal + (endTimeStr ? " - " + endTimeStr : "") + " WIB" : "") +
+        ` (${durVal} jam)`;
 }
 
 // ==========================================
@@ -182,7 +295,7 @@ function updateRewardSummary() {
         rupiah(reward.total);
 
     const estimatedPoints = Math.floor(
-        (reward.subtotal * CASHBACK_RATE) / POINT_VALUE
+        (reward.total * CASHBACK_RATE) / POINT_VALUE
     );
     document.getElementById("estimatedEarnPoints").textContent =
         estimatedPoints.toLocaleString("id-ID");
@@ -256,25 +369,22 @@ function setTodayAsMinimum() {
         if (deskSelection.name && customerName && !customerName.value) {
             customerName.value = deskSelection.name;
         }
-
-        const selectedNotice = document.getElementById("selectedDeskNotice");
-        const selectedSummary = document.getElementById("selectedDeskSummary");
-
-        if (selectedNotice && selectedSummary && selectedUnitId !== null) {
-            selectedNotice.classList.remove("hidden");
-            selectedSummary.textContent =
-                getSelectedSpaceLabel() +
-                (bookingDate.value ? " • " + bookingDate.value : "") +
-                (startTime.value ? " • " + startTime.value + " WIB" : "");
-        }
     }
+
+    updateSelectedDeskNotice();
 
     bookingDate.readOnly = false;
     startTime.readOnly = false;
     durationInput.disabled = false;
 }
 
-durationInput.addEventListener("change", updateSummary);
+bookingDate.addEventListener("change", updateSelectedDeskNotice);
+startTime.addEventListener("change", updateSelectedDeskNotice);
+startTime.addEventListener("input", updateSelectedDeskNotice);
+durationInput.addEventListener("change", function () {
+    updateSummary();
+    updateSelectedDeskNotice();
+});
 document.querySelectorAll('input[name="paymentMethod"]').forEach(function (radio) {
     radio.addEventListener("change", updatePaymentView);
 });
@@ -541,6 +651,7 @@ simulatePaymentButton.addEventListener("click", async function () {
 // INISIALISASI
 // ==========================================
 
+initDirectSpaceSelector();
 setTodayAsMinimum();
 updateAvailablePoints();
 updateSummary();

@@ -312,7 +312,7 @@
                         </div>
                     </div>
                     <!-- Validation Errors -->
-                    @if ($errors->any())
+                    @if ($errors->any() && old('form_type') === 'register')
                         <div class="mb-4 rounded-lg bg-red-50 p-3 text-xs text-red-600">
                             @foreach ($errors->all() as $error)
                                 <p>{{ $error }}</p>

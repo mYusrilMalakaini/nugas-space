@@ -37,7 +37,7 @@
                 id="filterDuration"
                 class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:border-red-500 focus:bg-white"
             >
-                @for ($dur = 1; $dur <= 5; $dur++)
+                @for ($dur = 1; $dur <= 9; $dur++)
                     <option value="{{ $dur }}" @selected($dur === 2)>{{ $dur }} Jam</option>
                 @endfor
             </select>

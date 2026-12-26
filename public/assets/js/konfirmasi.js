@@ -1,4 +1,22 @@
 const serverData = window.bookingPageData || {};
+const POINT_VALUE = 50;
+
+function escapeHTML(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[char]));
+}
+
+function isSessionCompleted(rawDate, endStr) {
+  if (!rawDate || rawDate === '-' || !endStr) return false;
+  const parsedEnd = new Date(rawDate + 'T' + endStr + ':00+07:00');
+  if (Number.isNaN(parsedEnd.getTime())) return false;
+  return Date.now() > parsedEnd.getTime();
+}
 
 function mapServerBookingToInvoice(tx) {
   const rawStatus = String(tx.status || 'pending_payment');
@@ -6,37 +24,55 @@ function mapServerBookingToInvoice(tx) {
   const isCancelled = rawStatus === 'cancelled';
   const isWaiting = rawStatus === 'waiting_verification';
 
-  const status = isCancelled ? 'cancelled' : (isVerified ? 'active' : 'pending');
+  const rawDate = tx.booking_date ? String(tx.booking_date).slice(0, 10) : '-';
+  const startStr = tx.start_time ? String(tx.start_time).slice(0, 5) : '-';
+  const endStr = tx.end_time ? String(tx.end_time).slice(0, 5) : '';
+  const completed = isVerified && isSessionCompleted(rawDate, endStr);
+
+  const status = isCancelled
+    ? 'cancelled'
+    : (completed ? 'completed' : (isVerified ? 'active' : 'pending'));
+
   const statusLabel = isCancelled
     ? 'DIBATALKAN'
-    : (isVerified
-      ? 'LUNAS / PAID'
-      : (isWaiting ? 'MENUNGGU VERIFIKASI' : 'MENUNGGU PEMBAYARAN'));
+    : (completed
+      ? 'SELESAI'
+      : (isVerified
+        ? 'LUNAS / PAID'
+        : (isWaiting ? 'MENUNGGU VERIFIKASI' : 'MENUNGGU PEMBAYARAN')));
 
   const space = tx.space || {};
   const duration = Math.max(1, Number(tx.duration || 1));
   const total = Number(tx.total_price || 0);
-  const rate = Number(space.price) > 0
-    ? Number(space.price)
-    : Math.round(total / duration);
+
+  // Gunakan snapshot unit_price & points_used saat transaksi dibuat agar invoice lama tidak berubah saat tarif diubah Admin
+  const snapshotRate = Number(tx.unit_price || 0);
+  const pointsUsed = Math.max(0, Number(tx.points_used || 0));
+
+  let rate = snapshotRate;
+  if (rate <= 0) {
+    rate = Number(space.price) > 0 ? Number(space.price) : Math.round(total / duration);
+  }
+
   const subtotal = rate * duration;
-  const discount = Math.max(0, subtotal - total);
+  const discount = pointsUsed > 0
+    ? Math.min(pointsUsed * POINT_VALUE, subtotal)
+    : Math.max(0, subtotal - total);
 
   const rawUnitId = String(space.unit_id || '').toUpperCase();
   const isMeetingUnit = rawUnitId.startsWith('MR-') || space.category === 'Meeting Room';
   const deskNum = Number(rawUnitId);
 
-  const zone = isMeetingUnit
-    ? 'Lantai 1 • Meeting Room'
-    : (!Number.isNaN(deskNum) && deskNum > 0
-      ? (deskNum <= 39
-        ? 'Lantai 1 • Non-Smoking Indoor'
-        : (deskNum >= 63 ? 'Lantai 2 • Smoking Indoor' : 'Lantai 2 • Non-Smoking Indoor'))
-      : ('Lantai ' + (space.floor || 1)));
+  const zone = space.floor
+    ? (isMeetingUnit ? `${space.floor} • Meeting Room` : space.floor)
+    : (isMeetingUnit
+      ? 'Lantai 1 • Meeting Room'
+      : (!Number.isNaN(deskNum) && deskNum > 0
+        ? (deskNum <= 39
+          ? 'Lantai 1 • Non-Smoking Indoor'
+          : (deskNum >= 63 ? 'Lantai 2 • Smoking Indoor' : 'Lantai 2 • Non-Smoking Indoor'))
+        : 'Lantai 1'));
 
-  const rawDate = tx.booking_date ? String(tx.booking_date).slice(0, 10) : '-';
-  const startStr = tx.start_time ? String(tx.start_time).slice(0, 5) : '-';
-  const endStr = tx.end_time ? String(tx.end_time).slice(0, 5) : '';
   const schedule = rawDate + ' \u2022 ' + startStr + (endStr ? (' - ' + endStr) : '') + ' WIB (' + duration + ' Jam)';
 
   const phoneClean = tx.customer_phone && tx.customer_phone !== '-' ? tx.customer_phone : null;
@@ -60,13 +96,19 @@ function mapServerBookingToInvoice(tx) {
     facilities: facilitiesText,
     zone: zone,
     schedule: schedule,
+    rawDate: rawDate,
+    endStr: endStr,
     rate: rate,
     duration: duration,
     subtotal: subtotal,
+    pointsUsed: pointsUsed,
     discount: discount,
     pointsEarned: Number(tx.points_earned || 0),
     total: total,
-    paymentMethod: tx.payment_provider || (tx.payment_method === 'cash' ? 'Cash (bayar di lokasi)' : 'Non-cash'),
+    paymentMethodKey: tx.payment_method || 'cash',
+    paymentMethod: tx.payment_provider || (tx.payment_method === 'cash' ? 'Cash (bayar di lokasi)' : 'Midtrans (Non-cash)'),
+    snapToken: tx.snap_token || null,
+    rawStatus: rawStatus,
     status: status,
     statusLabel: statusLabel
   };
@@ -93,6 +135,8 @@ let notificationsData = Array.isArray(serverData.notifications)
     }))
   : [];
 
+let currentUserPoints = typeof serverData.userPoints === 'number' ? serverData.userPoints : 0;
+
 const requestedCode = new URLSearchParams(window.location.search).get('code') || serverData.selectedCode || '';
 let activeInvoice = (requestedCode
   ? bookingHistoryData.find(item => item.bookingCode === requestedCode || item.id === requestedCode)
@@ -111,6 +155,7 @@ const toastPopup = document.getElementById('toast-popup');
 const toastTitle = document.getElementById('toast-title');
 const toastMessage = document.getElementById('toast-message');
 const toastIcon = document.getElementById('toast-icon');
+const payPendingBtn = document.getElementById('btn-pay-pending');
 
 function switchTab(tabName) {
   const activeCls = 'rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white transition flex items-center gap-1.5';
@@ -213,6 +258,13 @@ function renderInvoice(item) {
   const emailButton = document.getElementById('btn-email-share');
   const copyButton = document.getElementById('btn-copy-inv');
 
+  if (payPendingBtn) {
+    const canPayPending = Boolean(item && item.status === 'pending' && item.paymentMethodKey === 'noncash');
+    payPendingBtn.classList.toggle('hidden', !canPayPending);
+    payPendingBtn.classList.toggle('flex', canPayPending);
+    payPendingBtn.disabled = false;
+  }
+
   if (!item) {
     banner.className = 'no-print bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm';
     iconBox.className = 'w-10 h-10 rounded-lg bg-slate-500 text-white flex items-center justify-center text-lg font-bold shrink-0 shadow-sm';
@@ -236,7 +288,9 @@ function renderInvoice(item) {
     heading.textContent = item.status === 'completed' ? 'Sesi Booking Selesai' : 'Reservasi Terkonfirmasi!';
     pill.className = 'px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wider';
     pill.textContent = item.statusLabel;
-    subtext.textContent = 'Bukti reservasi tersedia. Tunjukkan kode Check-In kepada staf saat tiba.';
+    subtext.textContent = item.status === 'completed'
+      ? 'Sesi pemesanan telah selesai. Terima kasih telah menggunakan Urban Space.'
+      : 'Bukti reservasi tersedia. Tunjukkan kode Check-In kepada staf saat tiba.';
   } else if (item.status === 'pending') {
     banner.className = 'no-print bg-amber-50 border border-amber-200 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm';
     iconBox.className = 'w-10 h-10 rounded-lg bg-amber-600 text-white flex items-center justify-center text-lg font-bold shrink-0 shadow-sm';
@@ -244,7 +298,9 @@ function renderInvoice(item) {
     heading.textContent = 'Menunggu Pembayaran';
     pill.className = 'px-2.5 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-bold uppercase tracking-wider';
     pill.textContent = item.statusLabel;
-    subtext.textContent = 'Selesaikan pembayaran sesuai instruksi yang tersedia pada halaman reservasi.';
+    subtext.textContent = item.paymentMethodKey === 'noncash'
+      ? 'Selesaikan pembayaran Midtrans atau klik tombol Bayar / Cek Status Pembayaran di sebelah kanan.'
+      : 'Silakan lakukan pembayaran cash di lokasi Urban Space untuk diverifikasi staf.';
   } else {
     banner.className = 'no-print bg-slate-100 border border-slate-300 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm';
     iconBox.className = 'w-10 h-10 rounded-lg bg-slate-500 text-white flex items-center justify-center text-lg font-bold shrink-0 shadow-sm';
@@ -254,6 +310,90 @@ function renderInvoice(item) {
     pill.textContent = item.statusLabel;
     subtext.textContent = 'Pemesanan ini telah dibatalkan.';
   }
+}
+
+async function checkOrResumeMidtransPayment(invoiceItem, openSnapIfPending = true) {
+  if (!invoiceItem || invoiceItem.paymentMethodKey !== 'noncash') return;
+
+  const payUrl = (serverData.payUrlTemplate || '/reservasi/__CODE__/pay')
+    .replace('__CODE__', encodeURIComponent(invoiceItem.bookingCode));
+
+  if (payPendingBtn) payPendingBtn.disabled = true;
+
+  try {
+    const response = await fetch(payUrl, {
+      method: 'PATCH',
+      headers: {
+        'Accept': 'application/json',
+        'X-CSRF-TOKEN': serverData.csrfToken || ''
+      }
+    });
+
+    const payload = await response.json();
+
+    if (response.ok && payload.success && payload.payment_status === 'verified') {
+      const completed = isSessionCompleted(invoiceItem.rawDate, invoiceItem.endStr);
+      invoiceItem.rawStatus = 'verified';
+      invoiceItem.status = completed ? 'completed' : 'active';
+      invoiceItem.statusLabel = completed ? 'SELESAI' : 'LUNAS / PAID';
+      if (payload.data && payload.data.payment_provider) {
+        invoiceItem.paymentMethod = payload.data.payment_provider;
+      }
+      if (typeof payload.remaining_points === 'number') {
+        currentUserPoints = payload.remaining_points;
+      }
+
+      renderInvoice(invoiceItem);
+      renderHistory();
+      showToast('Pembayaran Terverifikasi', 'Pembayaran berhasil diverifikasi otomatis oleh Midtrans.');
+      return;
+    }
+
+    if (payload.payment_status === 'cancelled') {
+      invoiceItem.rawStatus = 'cancelled';
+      invoiceItem.status = 'cancelled';
+      invoiceItem.statusLabel = 'DIBATALKAN';
+      if (typeof payload.remaining_points === 'number') {
+        currentUserPoints = payload.remaining_points;
+      }
+      renderInvoice(invoiceItem);
+      renderHistory();
+      showToast('Reservasi Dibatalkan', payload.message || 'Pembayaran dibatalkan atau kadaluarsa.', false);
+      return;
+    }
+
+    if (openSnapIfPending && invoiceItem.snapToken && typeof window.snap !== 'undefined') {
+      window.snap.pay(invoiceItem.snapToken, {
+        onSuccess: function () {
+          checkOrResumeMidtransPayment(invoiceItem, false);
+        },
+        onPending: function () {
+          showToast('Menunggu Pembayaran', 'Silakan selesaikan pembayaran di Midtrans, lalu klik Cek Status Pembayaran.', false);
+        },
+        onError: function () {
+          showToast('Pembayaran Gagal', 'Terjadi kesalahan pada sesi pembayaran Midtrans.', false);
+        },
+        onClose: function () {
+          checkOrResumeMidtransPayment(invoiceItem, false);
+        }
+      });
+    } else {
+      showToast('Belum Lunas', payload.message || 'Pembayaran belum selesai di Midtrans.', false);
+    }
+  } catch (error) {
+    console.error('Gagal mengecek pembayaran:', error);
+    showToast('Gagal Memeriksa Status', 'Terjadi kesalahan koneksi saat memeriksa status pembayaran.', false);
+  } finally {
+    if (payPendingBtn) payPendingBtn.disabled = false;
+  }
+}
+
+if (payPendingBtn) {
+  payPendingBtn.addEventListener('click', () => {
+    if (activeInvoice) {
+      checkOrResumeMidtransPayment(activeInvoice, true);
+    }
+  });
 }
 
 document.getElementById('btn-copy-inv').addEventListener('click', () => {
@@ -286,16 +426,16 @@ document.getElementById('btn-email-share').addEventListener('click', () => {
     return;
   }
 
-  const subject = encodeURIComponent('Konfirmasi Reservasi NUGAS Space - ' + activeInvoice.id);
+  const subject = encodeURIComponent('Konfirmasi Reservasi Urban Space - ' + activeInvoice.id);
   const body = encodeURIComponent(
     'Halo ' + activeInvoice.custName + ',\n\n' +
-    'Berikut detail reservasi NUGAS Space Anda:\n' +
+    'Berikut detail reservasi Urban Space Anda:\n' +
     'Nomor invoice: ' + activeInvoice.id + '\n' +
     'Tempat: ' + activeInvoice.deskName + ' (' + activeInvoice.deskType + ')\n' +
     'Jadwal: ' + activeInvoice.schedule + '\n' +
     'Total: IDR ' + activeInvoice.total.toLocaleString('id-ID') + '\n' +
     'Status: ' + activeInvoice.statusLabel + '\n\n' +
-    'Terima kasih telah menggunakan NUGAS Space.'
+    'Terima kasih telah menggunakan Urban Space.'
   );
 
   window.location.href = 'mailto:' + encodeURIComponent(activeInvoice.email) +
@@ -315,12 +455,12 @@ function renderHistory() {
   const query = document.getElementById('history-search').value.trim().toLowerCase();
 
   document.getElementById('stat-total-bookings').textContent = bookingHistoryData.length + ' Sesi';
-  const totalHours = bookingHistoryData.reduce((sum, b) => sum + Number(b.duration || 0), 0);
+  // Total Jam Nugas hanya menghitung sesi yang benar-benar terverifikasi (aktif + selesai)
+  const totalHours = bookingHistoryData
+    .filter(b => b.rawStatus === 'verified')
+    .reduce((sum, b) => sum + Number(b.duration || 0), 0);
   document.getElementById('stat-total-hours').textContent = totalHours + ' Jam';
-  const totalPoints = typeof serverData.userPoints === 'number'
-    ? serverData.userPoints
-    : bookingHistoryData.reduce((sum, b) => sum + Number(b.pointsEarned || 0), 0);
-  document.getElementById('stat-total-points').textContent = totalPoints.toLocaleString('id-ID') + ' Poin';
+  document.getElementById('stat-total-points').textContent = currentUserPoints.toLocaleString('id-ID') + ' Poin';
 
   const filtered = bookingHistoryData.filter(item => {
     const matchFilter = currentFilter === 'all' || item.status === currentFilter;
@@ -334,7 +474,7 @@ function renderHistory() {
   if (filtered.length === 0) {
     container.innerHTML = `
       <div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-xs text-slate-500">
-        Belum ada riwayat reservasi. Riwayat akan muncul setelah kamu melakukan pemesanan.
+        Tidak ada riwayat reservasi yang cocok dengan filter ini.
       </div>
     `;
     return;
@@ -344,26 +484,29 @@ function renderHistory() {
     <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm hover:border-red-500 transition flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div class="space-y-1.5">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="font-mono text-xs font-bold text-slate-500">${item.id}</span>
+          <span class="font-mono text-xs font-bold text-slate-500">${escapeHTML(item.id)}</span>
           <span class="px-2.5 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wider ${getStatusBadgeClass(item.status)}">
-            ${item.statusLabel}
+            ${escapeHTML(item.statusLabel)}
           </span>
         </div>
         <div class="font-extrabold text-base text-slate-900">
-          ${item.deskName} <span class="text-slate-400 font-semibold text-xs">&bull; ${item.deskType}</span>
+          ${escapeHTML(item.deskName)} <span class="text-slate-400 font-semibold text-xs">&bull; ${escapeHTML(item.deskType)}</span>
         </div>
-        <div class="text-xs text-slate-600">${item.schedule}</div>
-        <div class="text-[11px] text-slate-400">${item.zone}</div>
+        <div class="text-xs text-slate-600">${escapeHTML(item.schedule)}</div>
+        <div class="text-[11px] text-slate-400">${escapeHTML(item.zone)}</div>
       </div>
 
       <div class="flex flex-row md:flex-col items-center md:items-end justify-between gap-2 pt-3 md:pt-0 border-t md:border-t-0 border-slate-100">
         <div class="text-left md:text-right">
           <div class="text-[11px] text-slate-400 font-medium">Total Biaya</div>
-          <div class="text-lg font-extrabold text-red-600">IDR ${item.total.toLocaleString('id-ID')}</div>
-          ${item.pointsEarned > 0 ? `<div class="text-[10px] font-bold text-emerald-600">+${item.pointsEarned.toLocaleString('id-ID')} Poin</div>` : ''}
+          <div class="text-lg font-extrabold text-red-600">IDR ${Number(item.total).toLocaleString('id-ID')}</div>
+          ${item.pointsEarned > 0 && item.rawStatus === 'verified' ? `<div class="text-[10px] font-bold text-emerald-600">+${Number(item.pointsEarned).toLocaleString('id-ID')} Poin</div>` : ''}
         </div>
-        <div class="flex items-center gap-2">
-          <button class="btn-view-invoice px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition" data-id="${item.id}">
+        <div class="flex flex-wrap items-center gap-2">
+          ${item.status === 'pending' && item.paymentMethodKey === 'noncash'
+            ? `<button type="button" class="btn-resume-pay px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition" data-id="${escapeHTML(item.id)}">Bayar / Cek Status</button>`
+            : ''}
+          <button type="button" class="btn-view-invoice px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition" data-id="${escapeHTML(item.id)}">
             Lihat Invoice
           </button>
           <a href="/fasilitas" class="px-3 py-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold transition">
@@ -385,6 +528,18 @@ function renderHistory() {
       }
     });
   });
+
+  container.querySelectorAll('.btn-resume-pay').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const id = e.currentTarget.getAttribute('data-id');
+      const found = bookingHistoryData.find(x => x.id === id);
+      if (found) {
+        renderInvoice(found);
+        switchTab('invoice');
+        checkOrResumeMidtransPayment(found, true);
+      }
+    });
+  });
 }
 
 document.querySelectorAll('.filter-btn').forEach(btn => {
@@ -399,6 +554,26 @@ document.querySelectorAll('.filter-btn').forEach(btn => {
 });
 
 document.getElementById('history-search').addEventListener('input', renderHistory);
+
+async function persistSingleNotificationRead(notifId) {
+  if (!serverData.readOneUrlTemplate || !notifId) return false;
+  const url = serverData.readOneUrlTemplate.replace('__ID__', encodeURIComponent(String(notifId)));
+  try {
+    const response = await fetch(url, {
+      method: 'PATCH',
+      headers: {
+        'Accept': 'application/json',
+        'X-CSRF-TOKEN': serverData.csrfToken || ''
+      }
+    });
+    if (!response.ok) return false;
+    const payload = await response.json();
+    return Boolean(payload.success);
+  } catch (error) {
+    console.error('Gagal menyimpan status baca notifikasi:', error);
+    return false;
+  }
+}
 
 function renderNotifications() {
   const listEl = document.getElementById('notif-feed-list');
@@ -428,14 +603,14 @@ function renderNotifications() {
           <span class="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ${dotColor}"></span>
           <div class="space-y-1 text-xs">
             <div class="flex items-center gap-2">
-              <span class="font-bold text-sm text-slate-900">${n.title}</span>
+              <span class="font-bold text-sm text-slate-900">${escapeHTML(n.title)}</span>
               ${n.unread ? '<span class="px-1.5 py-0.5 rounded bg-red-600 text-white text-[9px] font-bold uppercase">BARU</span>' : ''}
             </div>
-            <p class="text-slate-600 leading-relaxed">${n.desc}</p>
-            <div class="text-[11px] text-slate-400 pt-0.5">${n.time}</div>
+            <p class="text-slate-600 leading-relaxed">${escapeHTML(n.desc)}</p>
+            <div class="text-[11px] text-slate-400 pt-0.5">${escapeHTML(n.time)}</div>
           </div>
         </div>
-        <button class="btn-notif-open shrink-0 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-red-600 text-xs font-semibold text-slate-900 transition" data-id="${n.id}" data-inv="${n.invoiceId}">
+        <button type="button" class="btn-notif-open shrink-0 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-red-600 text-xs font-semibold text-slate-900 transition" data-id="${escapeHTML(n.id)}" data-inv="${escapeHTML(n.invoiceId)}">
           Buka Invoice
         </button>
       </div>
@@ -443,38 +618,55 @@ function renderNotifications() {
   }).join('');
 
   listEl.querySelectorAll('.btn-notif-open').forEach(btn => {
-    btn.addEventListener('click', (e) => {
+    btn.addEventListener('click', async (e) => {
       const nid = parseInt(e.currentTarget.getAttribute('data-id'), 10);
       const invId = e.currentTarget.getAttribute('data-inv');
       const notifObj = notificationsData.find(x => x.id === nid);
-      if (notifObj) notifObj.unread = false;
+
+      if (notifObj && notifObj.unread) {
+        const persisted = await persistSingleNotificationRead(nid);
+        if (persisted) {
+          notifObj.unread = false;
+          renderNotifications();
+        }
+      }
+
       const foundInv = bookingHistoryData.find(x => x.id === invId);
       if (foundInv) {
         renderInvoice(foundInv);
         switchTab('invoice');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       }
-      renderNotifications();
     });
   });
 }
 
 document.getElementById('btn-mark-all-read').addEventListener('click', async () => {
-  if (serverData.readAllUrl) {
-    try {
-      await fetch(serverData.readAllUrl, {
-        method: 'PATCH',
-        headers: {
-          'Accept': 'application/json',
-          'X-CSRF-TOKEN': serverData.csrfToken || ''
-        }
-      });
-    } catch (error) {
-      console.error('Gagal menandai notifikasi:', error);
+  if (!serverData.readAllUrl) return;
+
+  try {
+    const response = await fetch(serverData.readAllUrl, {
+      method: 'PATCH',
+      headers: {
+        'Accept': 'application/json',
+        'X-CSRF-TOKEN': serverData.csrfToken || ''
+      }
+    });
+
+    const payload = await response.json().catch(() => ({}));
+
+    if (!response.ok || !payload.success) {
+      showToast('Gagal Menyimpan', payload.message || 'Gagal menandai notifikasi sebagai dibaca.', false);
+      return;
     }
+
+    notificationsData.forEach(n => { n.unread = false; });
+    renderNotifications();
+    showToast('Semua Dibaca', 'Seluruh notifikasi konfirmasi telah ditandai sudah dibaca.');
+  } catch (error) {
+    console.error('Gagal menandai notifikasi:', error);
+    showToast('Kesalahan Jaringan', 'Tidak dapat menghubungi server. Coba lagi nanti.', false);
   }
-  notificationsData.forEach(n => { n.unread = false; });
-  renderNotifications();
-  showToast('Semua Dibaca', 'Seluruh notifikasi konfirmasi telah ditandai sudah dibaca.');
 });
 
 renderInvoice(activeInvoice);

@@ -1,88 +1,144 @@
 @extends('layouts.app')
 
 @section('title', 'Manajemen Transaksi - Urban Space')
-@section('body_class', "min-h-screen bg-slate-50 font-['Poppins'] text-slate-800")
+@section('body_class', "bg-slate-50 font-['Poppins'] text-slate-800 antialiased")
+
+@php
+    $adminUser = auth()->user();
+    $adminEmail = $adminUser?->email ?? 'staff@urbanspace.test';
+    $adminName = trim($adminUser?->name ?? 'Admin');
+    $nameParts = preg_split('/\s+/', $adminName) ?: [];
+    $adminInitials = count($nameParts) >= 2
+        ? strtoupper(substr($nameParts[0], 0, 1) . substr($nameParts[1], 0, 1))
+        : strtoupper(substr($adminName, 0, 2));
+@endphp
 
 @section('content')
-    <div class="min-h-screen lg:flex">
-        <aside class="bg-slate-950 px-6 py-6 text-white lg:fixed lg:inset-y-0 lg:flex lg:w-64 lg:flex-col">
-            <a href="{{ route('admin.dashboard') }}" class="inline-flex w-fit items-center rounded-lg bg-white px-3 py-2">
-                <img
-                    src="{{ asset('assets/images/logo-urbanspace.png') }}"
-                    alt="Urban Space"
-                    class="h-6 w-auto object-contain"
-                >
-            </a>
+    <div class="flex min-h-screen">
+        <!-- Mobile Sidebar Backdrop -->
+        <div id="sidebarBackdrop" class="fixed inset-0 z-30 hidden bg-slate-900/40 lg:hidden"></div>
 
-            <div class="mt-10">
-                <p class="mb-3 text-[10px] font-bold uppercase tracking-[2px] text-slate-500">Menu Admin</p>
-                <a href="{{ route('admin.transaksi') }}" class="flex items-center gap-3 rounded-lg bg-red-600 px-4 py-3 text-sm font-semibold text-white">
-                    <i class="fa-solid fa-receipt w-5"></i>Transaksi &amp; Laporan
-                </a>
-                <a href="{{ route('admin.dashboard') }}" class="mt-2 flex items-center gap-3 rounded-lg border border-white/10 px-4 py-3 text-sm font-semibold text-slate-300 transition hover:border-red-500 hover:bg-white/5 hover:text-white">
-                    <i class="fa-solid fa-gauge-high w-5"></i>Dashboard Admin
-                </a>
-                <a href="{{ route('admin.denah') }}" class="mt-2 flex items-center gap-3 rounded-lg border border-white/10 px-4 py-3 text-sm font-semibold text-slate-300 transition hover:border-red-500 hover:bg-white/5 hover:text-white">
-                    <i class="fa-regular fa-map w-5"></i>Lihat Katalog / Denah
-                </a>
+        <!-- Sidebar Kiri Admin (Seragam Light Theme) -->
+        <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col justify-between border-r border-slate-200 bg-white px-5 py-6 transition-transform duration-200 lg:static lg:translate-x-0">
+            <div>
+                <!-- Brand Logo -->
+                <div class="mb-8 flex items-center justify-between px-2">
+                    <a href="{{ route('admin.dashboard') }}" class="flex flex-col items-start leading-none">
+                        <img
+                            src="{{ asset('assets/images/logo-urbanspace.png') }}"
+                            alt="Urban Space"
+                            class="h-6 w-auto object-contain"
+                        >
+                        <span class="mt-1.5 text-[10px] font-bold tracking-[3px] text-red-600">ADMIN PANEL</span>
+                    </a>
+                    <button type="button" id="closeSidebarBtn" class="text-slate-400 hover:text-slate-700 lg:hidden" aria-label="Tutup menu sidebar">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+
+                <!-- Menu Grup: MANAGE -->
+                <div class="mb-6">
+                    <p class="mb-3 px-3 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                        Manage
+                    </p>
+                    <ul class="space-y-1 text-xs font-medium">
+                        <li>
+                            <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900">
+                                <i class="fa-solid fa-table-cells-large w-4 text-center text-slate-400"></i>
+                                <span>Dashboard Admin</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ route('admin.dashboard') }}#inventorySection" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900">
+                                <i class="fa-solid fa-chair w-4 text-center text-slate-400"></i>
+                                <span>Meja &amp; Ruangan</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ route('admin.denah') }}" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900">
+                                <i class="fa-regular fa-map w-4 text-center text-slate-400"></i>
+                                <span>Lihat Katalog / Denah</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ route('admin.transaksi') }}" class="flex items-center gap-3 rounded-lg bg-red-50 px-3 py-2.5 font-semibold text-red-600">
+                                <i class="fa-solid fa-receipt w-4 text-center"></i>
+                                <span>Manajemen Transaksi</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
             </div>
 
-            <div class="mt-6 border-t border-white/10 pt-5 lg:mt-auto">
-                <div class="mb-4 hidden text-xs text-slate-500 lg:block">
-                    <p class="font-semibold text-slate-300">Urban Space Admin</p>
-                    <p class="mt-1">Urban Space</p>
-                </div>
+            <!-- Tombol Logout -->
+            <div class="border-t border-slate-100 pt-4">
                 <form action="{{ route('logout') }}" method="POST">
                     @csrf
                     <button
-                    type="submit"
-                    
-                    class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-semibold text-red-400 transition hover:bg-red-500/10 hover:text-red-300"
-                >
-                    <i class="fa-solid fa-arrow-right-from-bracket w-4 text-center"></i>
-                    <span>Logout Staff</span>
-                </button>
+                        type="submit"
+                        class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                    >
+                        <i class="fa-solid fa-arrow-right-from-bracket w-4 text-center"></i>
+                        <span>Logout Staff</span>
+                    </button>
                 </form>
             </div>
         </aside>
 
-        <main class="w-full px-5 py-8 sm:px-8 lg:ml-64 lg:px-10">
-            <div class="mx-auto max-w-7xl">
-                <div class="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+        <!-- Konten Utama -->
+        <div class="flex flex-1 flex-col overflow-x-hidden">
+            <header class="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-4">
+                <div class="flex items-center gap-4">
+                    <button type="button" id="openSidebarBtn" class="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden" aria-label="Buka menu sidebar">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
                     <div>
-                        <p class="text-xs font-bold uppercase tracking-[2px] text-red-600">Admin Panel</p>
-                        <h1 class="mt-2 text-3xl font-extrabold tracking-tight">Manajemen Transaksi</h1>
-                        <p class="mt-2 text-sm text-slate-500">Pantau reservasi, verifikasi pembayaran, dan rekap operasional Urban Space.</p>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        <a href="{{ route('admin.dashboard') }}" class="inline-flex items-center rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-red-300 hover:text-red-600">
-                            <i class="fa-solid fa-gauge-high mr-2"></i>Dashboard Admin
-                        </a>
-                        <a id="exportCsv" href="{{ route('admin.transaksi.export') }}" class="inline-flex items-center rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-red-300 hover:text-red-600">
-                            <i class="fa-solid fa-file-csv mr-2"></i>Export CSV
-                        </a>
-                        <button id="refreshButton" class="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700">
-                            <i class="fa-solid fa-rotate mr-2"></i>Refresh
-                        </button>
+                        <h1 class="text-lg font-extrabold text-slate-900 md:text-xl">
+                            Manajemen Transaksi
+                        </h1>
+                        <p class="text-[11px] text-slate-400">
+                            Pantau reservasi, verifikasi pembayaran, dan rekap operasional Urban Space.
+                        </p>
                     </div>
                 </div>
 
-                <div class="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div class="flex flex-wrap items-center gap-3">
+                    <a id="exportCsv" href="{{ route('admin.transaksi.export') }}" class="inline-flex items-center rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:border-red-300 hover:text-red-600">
+                        <i class="fa-solid fa-file-csv mr-2"></i>Export CSV
+                    </a>
+                    <button id="refreshButton" type="button" class="inline-flex items-center rounded-lg bg-red-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-red-700">
+                        <i class="fa-solid fa-rotate mr-2"></i>Refresh
+                    </button>
+
+                    <div class="hidden items-center gap-3 border-l border-slate-200 pl-4 sm:flex">
+                        <div class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">
+                            {{ $adminInitials }}
+                        </div>
+                        <div class="text-left">
+                            <p id="adminEmailDisplay" class="text-xs font-bold text-slate-800">{{ $adminEmail }}</p>
+                            <p class="text-[10px] font-semibold text-red-600">Administrator</p>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <main class="mx-auto w-full max-w-7xl flex-1 p-5 sm:p-6 lg:p-8">
+                <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                         <div class="flex items-center justify-between"><span class="text-xs font-semibold text-slate-500">Total Transaksi</span><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><i class="fa-solid fa-receipt"></i></span></div>
-                        <p id="totalTransactions" class="mt-4 text-2xl font-extrabold">0</p><p class="mt-1 text-[11px] text-slate-400">Seluruh data reservasi</p>
+                        <p id="totalTransactions" class="mt-4 text-2xl font-extrabold">{{ $summary['total_transactions'] ?? 0 }}</p><p class="mt-1 text-[11px] text-slate-400">Seluruh data reservasi</p>
                     </div>
                     <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                         <div class="flex items-center justify-between"><span class="text-xs font-semibold text-slate-500">Menunggu Verifikasi</span><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600"><i class="fa-regular fa-clock"></i></span></div>
-                        <p id="pendingTransactions" class="mt-4 text-2xl font-extrabold">0</p><p class="mt-1 text-[11px] text-slate-400">Perlu tindakan admin</p>
+                        <p id="pendingTransactions" class="mt-4 text-2xl font-extrabold">{{ $summary['pending_transactions'] ?? 0 }}</p><p class="mt-1 text-[11px] text-slate-400">Perlu tindakan admin</p>
                     </div>
                     <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                         <div class="flex items-center justify-between"><span class="text-xs font-semibold text-slate-500">Terverifikasi</span><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"><i class="fa-solid fa-circle-check"></i></span></div>
-                        <p id="verifiedTransactions" class="mt-4 text-2xl font-extrabold">0</p><p class="mt-1 text-[11px] text-slate-400">Pembayaran disetujui</p>
+                        <p id="verifiedTransactions" class="mt-4 text-2xl font-extrabold">{{ $summary['verified_transactions'] ?? 0 }}</p><p class="mt-1 text-[11px] text-slate-400">Pembayaran disetujui</p>
                     </div>
                     <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                         <div class="flex items-center justify-between"><span class="text-xs font-semibold text-slate-500">Pendapatan Terverifikasi</span><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600"><i class="fa-solid fa-wallet"></i></span></div>
-                        <p id="verifiedRevenue" class="mt-4 text-xl font-extrabold">IDR 0</p><p class="mt-1 text-[11px] text-slate-400">Dari transaksi terverifikasi</p>
+                        <p id="verifiedRevenue" class="mt-4 text-xl font-extrabold">IDR {{ number_format($summary['verified_revenue'] ?? 0, 0, ',', '.') }}</p><p class="mt-1 text-[11px] text-slate-400">Dari transaksi terverifikasi</p>
                     </div>
                 </div>
 
@@ -95,7 +151,7 @@
                         <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
                             <div>
                                 <label for="monitorDate" class="mb-1 block text-[10px] font-semibold text-slate-500">Tanggal</label>
-                                <input id="monitorDate" type="date" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-red-400">
+                                <input id="monitorDate" type="date" value="{{ $monitorDate ?? now()->toDateString() }}" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-red-400">
                             </div>
                             <div>
                                 <label for="monitorTime" class="mb-1 block text-[10px] font-semibold text-slate-500">Jam mulai (08.00 - 17.00)</label>
@@ -104,25 +160,33 @@
                             <div class="col-span-2 sm:col-span-1">
                                 <label for="monitorDuration" class="mb-1 block text-[10px] font-semibold text-slate-500">Durasi cek</label>
                                 <select id="monitorDuration" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-red-400">
-                                    <option value="1">1 jam</option><option value="2">2 jam</option><option value="3">3 jam</option><option value="4">4 jam</option>
+                                    @for ($dur = 1; $dur <= 9; $dur++)
+                                        <option value="{{ $dur }}">{{ $dur }} jam</option>
+                                    @endfor
                                 </select>
                             </div>
                         </div>
                     </div>
-                    <div class="mt-5 grid gap-3 sm:grid-cols-3">
+
+                    <div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                         <div class="flex items-center gap-3 rounded-xl bg-emerald-50 p-3">
-                            <span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
+                            <span class="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500"></span>
                             <div><p class="text-xs font-bold text-emerald-800">Tersedia</p><p id="availableUnits" class="text-[11px] text-emerald-700">0 unit</p></div>
                         </div>
                         <div class="flex items-center gap-3 rounded-xl bg-amber-50 p-3">
-                            <span class="h-2.5 w-2.5 rounded-full bg-amber-500"></span>
+                            <span class="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-500"></span>
                             <div><p class="text-xs font-bold text-amber-800">Menunggu pembayaran/verifikasi</p><p id="pendingUnits" class="text-[11px] text-amber-700">0 unit</p></div>
                         </div>
                         <div class="flex items-center gap-3 rounded-xl bg-red-50 p-3">
-                            <span class="h-2.5 w-2.5 rounded-full bg-red-500"></span>
+                            <span class="h-2.5 w-2.5 shrink-0 rounded-full bg-red-500"></span>
                             <div><p class="text-xs font-bold text-red-800">Terverifikasi / terpesan</p><p id="bookedUnits" class="text-[11px] text-red-700">0 unit</p></div>
                         </div>
+                        <div class="flex items-center gap-3 rounded-xl bg-slate-100 p-3">
+                            <span class="h-2.5 w-2.5 shrink-0 rounded-full bg-slate-500"></span>
+                            <div><p class="text-xs font-bold text-slate-700">Maintenance</p><p id="maintenanceUnits" class="text-[11px] text-slate-600">0 unit</p></div>
+                        </div>
                     </div>
+
                     <div class="mt-5 max-h-80 overflow-auto">
                         <table class="w-full min-w-[650px] text-left text-xs">
                             <thead class="sticky top-0 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
@@ -143,12 +207,12 @@
                     <div class="mt-5 grid gap-4 md:grid-cols-2">
                         <div class="rounded-xl bg-slate-50 p-4">
                             <p class="text-xs font-semibold text-slate-500">Transaksi Cash</p>
-                            <div class="mt-3 flex items-end justify-between"><p id="cashCount" class="text-2xl font-extrabold">0</p><p id="cashRevenue" class="text-sm font-bold text-slate-700">IDR 0</p></div>
+                            <div class="mt-3 flex items-end justify-between"><p id="cashCount" class="text-2xl font-extrabold">{{ $summary['cash_count'] ?? 0 }}</p><p id="cashRevenue" class="text-sm font-bold text-slate-700">IDR {{ number_format($summary['cash_revenue'] ?? 0, 0, ',', '.') }}</p></div>
                             <p class="mt-1 text-[11px] text-slate-400">Jumlah transaksi / nilai terverifikasi</p>
                         </div>
                         <div class="rounded-xl bg-slate-50 p-4">
                             <p class="text-xs font-semibold text-slate-500">Transaksi Non-cash</p>
-                            <div class="mt-3 flex items-end justify-between"><p id="noncashCount" class="text-2xl font-extrabold">0</p><p id="noncashRevenue" class="text-sm font-bold text-slate-700">IDR 0</p></div>
+                            <div class="mt-3 flex items-end justify-between"><p id="noncashCount" class="text-2xl font-extrabold">{{ $summary['noncash_count'] ?? 0 }}</p><p id="noncashRevenue" class="text-sm font-bold text-slate-700">IDR {{ number_format($summary['noncash_revenue'] ?? 0, 0, ',', '.') }}</p></div>
                             <p class="mt-1 text-[11px] text-slate-400">Jumlah transaksi / nilai terverifikasi</p>
                         </div>
                     </div>
@@ -185,16 +249,18 @@
                         <nav id="paginationControls" aria-label="Navigasi Halaman Transaksi" class="flex flex-wrap items-center justify-center gap-1.5"></nav>
                     </div>
                 </section>
-            </div>
-        </main>
+            </main>
+        </div>
     </div>
 @endsection
 
 @push('scripts')
     <script>
         window.ADMIN_TRANSAKSI_DATA = {
-            transactions: @json($transactions ?? []),
+            summary: @json($summary ?? []),
             paginated: @json($paginatedTransactions ?? null),
+            monitorDate: @json($monitorDate ?? now()->toDateString()),
+            monitoringBookings: @json($monitoringBookings ?? []),
             spaces: @json($spaces ?? []),
             listUrl: @json(route('admin.transaksi')),
             verifyUrlTemplate: @json(url('/admin/transaksi/__ID__/verify')),
