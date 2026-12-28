@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Mail\BookingInvoiceMail;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class Booking extends Model
 {
@@ -128,5 +131,29 @@ class Booking extends Model
         });
 
         return $expiredCount;
+    }
+
+    /**
+     * Kirim email E-Ticket / Invoice resmi ke email pemesan tanpa menggagalkan transaksi utama jika SMTP bermasalah.
+     */
+    public function sendInvoiceEmailSafely(): bool
+    {
+        $recipient = trim((string) $this->customer_email);
+        if ($recipient === '' || !filter_var($recipient, FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+
+        try {
+            $this->loadMissing('space');
+            Mail::to($recipient)->send(new BookingInvoiceMail($this));
+            return true;
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mengirim email E-Ticket reservasi', [
+                'booking_code' => $this->booking_code,
+                'email'        => $recipient,
+                'error'        => $e->getMessage(),
+            ]);
+            return false;
+        }
     }
 }

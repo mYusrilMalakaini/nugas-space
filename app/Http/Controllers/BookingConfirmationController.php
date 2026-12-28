@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\BookingInvoiceMail;
 use App\Models\Booking;
 use App\Models\BookingNotification;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
@@ -164,5 +167,44 @@ class BookingConfirmationController extends Controller
             'success',
             'Semua notifikasi berhasil ditandai sudah dibaca.'
         );
+    }
+
+    public function sendInvoiceEmail(Request $request, Booking $booking): JsonResponse
+    {
+        if ($booking->user_id !== $request->user()->id && $request->user()->role !== 'staff') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda tidak memiliki akses ke invoice ini.',
+            ], 403);
+        }
+
+        $recipient = trim((string) $booking->customer_email);
+        if ($recipient === '' || !filter_var($recipient, FILTER_VALIDATE_EMAIL)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Alamat email pemesan tidak valid pada data reservasi ini.',
+            ], 422);
+        }
+
+        try {
+            $booking->loadMissing('space');
+            Mail::to($recipient)->send(new BookingInvoiceMail($booking));
+
+            return response()->json([
+                'success' => true,
+                'message' => "E-Ticket & Invoice {$booking->booking_code} berhasil dikirim ke {$recipient}!",
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('Gagal mengirim ulang email invoice', [
+                'booking_code' => $booking->booking_code,
+                'email'        => $recipient,
+                'error'        => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal mengirim email dari server. Pastikan konfigurasi SMTP email aktif.',
+            ], 502);
+        }
     }
 }

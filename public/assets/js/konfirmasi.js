@@ -415,7 +415,7 @@ document.getElementById('btn-print-page').addEventListener('click', () => {
   window.print();
 });
 
-document.getElementById('btn-email-share').addEventListener('click', () => {
+document.getElementById('btn-email-share').addEventListener('click', async () => {
   if (!activeInvoice) {
     showToast('Invoice Belum Tersedia', 'Lakukan reservasi terlebih dahulu.', false);
     return;
@@ -426,21 +426,41 @@ document.getElementById('btn-email-share').addEventListener('click', () => {
     return;
   }
 
-  const subject = encodeURIComponent('Konfirmasi Reservasi Urban Space - ' + activeInvoice.id);
-  const body = encodeURIComponent(
-    'Halo ' + activeInvoice.custName + ',\n\n' +
-    'Berikut detail reservasi Urban Space Anda:\n' +
-    'Nomor invoice: ' + activeInvoice.id + '\n' +
-    'Tempat: ' + activeInvoice.deskName + ' (' + activeInvoice.deskType + ')\n' +
-    'Jadwal: ' + activeInvoice.schedule + '\n' +
-    'Total: IDR ' + activeInvoice.total.toLocaleString('id-ID') + '\n' +
-    'Status: ' + activeInvoice.statusLabel + '\n\n' +
-    'Terima kasih telah menggunakan Urban Space.'
-  );
+  const emailBtn = document.getElementById('btn-email-share');
+  const originalHtml = emailBtn ? emailBtn.innerHTML : '';
+  if (emailBtn) {
+    emailBtn.disabled = true;
+    emailBtn.textContent = 'Mengirim E-Ticket...';
+  }
 
-  window.location.href = 'mailto:' + encodeURIComponent(activeInvoice.email) +
-    '?subject=' + subject + '&body=' + body;
-  showToast('Email Siap Dikirim', 'Aplikasi email akan dibuka untuk alamat ' + activeInvoice.email + '.');
+  const sendUrl = (serverData.sendEmailUrlTemplate || '/konfirmasi/__CODE__/send-email')
+    .replace('__CODE__', encodeURIComponent(activeInvoice.bookingCode || activeInvoice.id));
+
+  try {
+    const response = await fetch(sendUrl, {
+      method: 'POST',
+      headers: {
+        'Accept': 'application/json',
+        'X-CSRF-TOKEN': serverData.csrfToken || ''
+      }
+    });
+
+    const payload = await response.json();
+
+    if (response.ok && payload.success) {
+      showToast('E-Ticket Terkirim!', payload.message || ('E-Ticket berhasil dikirim ke ' + activeInvoice.email + '.'));
+    } else {
+      showToast('Gagal Mengirim Email', payload.message || 'Tidak dapat mengirim email saat ini.', false);
+    }
+  } catch (error) {
+    console.error('Gagal mengirim email invoice:', error);
+    showToast('Kesalahan Koneksi', 'Terjadi kesalahan jaringan saat mengirim email E-Ticket.', false);
+  } finally {
+    if (emailBtn) {
+      emailBtn.disabled = false;
+      emailBtn.innerHTML = originalHtml;
+    }
+  }
 });
 
 function getStatusBadgeClass(status) {

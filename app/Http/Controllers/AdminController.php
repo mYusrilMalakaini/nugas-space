@@ -330,10 +330,16 @@ class AdminController extends Controller
                 }
             }
 
+            // Kirim email E-Ticket otomatis ke pemesan setelah verifikasi admin berhasil di-commit
+            $bookingForMail = $lockedBooking->fresh('space');
+            DB::afterCommit(function () use ($bookingForMail) {
+                $bookingForMail?->sendInvoiceEmailSafely();
+            });
+
             return $this->transactionActionResponse(
                 $request,
                 true,
-                "Transaksi {$lockedBooking->booking_code} berhasil diverifikasi!"
+                "Transaksi {$lockedBooking->booking_code} berhasil diverifikasi dan E-Ticket telah dikirim ke email pemesan!"
             );
         });
     }

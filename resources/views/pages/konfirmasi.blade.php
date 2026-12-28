@@ -183,7 +183,7 @@
                             </div>
                             <div class="no-print flex flex-wrap gap-2 pt-3">
                                 <button id="btn-email-share" class="flex-1 rounded-lg bg-red-600 px-3 py-2.5 font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50" disabled>
-                                    <i class="fa-regular fa-envelope mr-1"></i> Kirim ke Email
+                                    <i class="fa-regular fa-envelope mr-1"></i> Kirim E-Ticket ke Email
                                 </button>
                             </div>
                         </div>
@@ -284,6 +284,7 @@
             userPoints: @json($userPoints ?? (int) (auth()->user()?->points ?? 0)),
             selectedCode: @json(request('code')),
             payUrlTemplate: @json(url('/reservasi/__CODE__/pay')),
+            sendEmailUrlTemplate: @json(url('/konfirmasi/__CODE__/send-email')),
             readOneUrlTemplate: @json(url('/konfirmasi/notifications/__ID__/read')),
             readAllUrl: @json(route('notifications.readAll')),
             csrfToken: @json(csrf_token())

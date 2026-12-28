@@ -719,12 +719,18 @@ class BookingController extends Controller
                 }
             }
 
+            // Kirim email E-Ticket otomatis ke pemesan setelah transaksi database resmi commit
+            $bookingForMail = $lockedBooking->fresh('space');
+            DB::afterCommit(function () use ($bookingForMail) {
+                $bookingForMail?->sendInvoiceEmailSafely();
+            });
+
             return response()->json([
                 'success'          => true,
                 'payment_status'   => 'verified',
-                'message'          => 'Pembayaran berhasil diverifikasi otomatis!',
+                'message'          => 'Pembayaran berhasil diverifikasi otomatis dan E-Ticket telah dikirim ke email!',
                 'remaining_points' => $lockedBooking->user ? (int) $lockedBooking->user->fresh()->points : 0,
-                'data'             => $lockedBooking->fresh('space'),
+                'data'             => $bookingForMail,
             ]);
         });
     }

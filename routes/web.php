@@ -87,6 +87,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/riwayat-booking', [BookingConfirmationController::class, 'history'])
         ->name('booking.history');
 
+    // Kirim ulang E-Ticket / Invoice resmi ke email pemesan dari server Laravel
+    Route::post(
+        '/konfirmasi/{booking:booking_code}/send-email',
+        [BookingConfirmationController::class, 'sendInvoiceEmail']
+    )->middleware('throttle:5,1')->name('konfirmasi.sendEmail');
+
     // Tandai satu notifikasi sudah dibaca
     Route::patch(
         '/konfirmasi/notifications/{notification}/read',
