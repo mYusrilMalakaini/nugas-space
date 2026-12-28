@@ -76,6 +76,18 @@ function normalizeUnitId(unitId) {
     return String(unitId).toUpperCase();
 }
 
+function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, function (ch) {
+        return {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        }[ch];
+    });
+}
+
 function getSpaceData(unitId) {
     return spacesMap[normalizeUnitId(unitId)] || null;
 }
@@ -152,8 +164,8 @@ function getDeskStatus(unitId) {
             return {
                 state: "confirmed",
                 record: {
-                    bookingCode: space.active_booking.booking_code,
-                    holder: space.active_booking.customer_name || "Pemesan",
+                    bookingCode: space.active_booking.booking_code || null,
+                    holder: space.active_booking.customer_name || (isAdminMode ? "Pemesan" : "Pengguna lain"),
                     startTime: space.active_booking.start_time,
                     endTime: space.active_booking.end_time
                 },
@@ -165,7 +177,7 @@ function getDeskStatus(unitId) {
             state: "confirmed",
             record: {
                 bookingCode: null,
-                holder: "Ditutup / Terisi (Admin)",
+                holder: isAdminMode ? "Ditutup / Terisi (Admin)" : "Tidak tersedia",
                 startTime: formatHour(OPEN_HOUR),
                 endTime: formatHour(CLOSE_HOUR)
             },
@@ -178,14 +190,14 @@ function getDeskStatus(unitId) {
             state: "unconfirmed",
             record: space.active_booking
                 ? {
-                      bookingCode: space.active_booking.booking_code,
-                      holder: space.active_booking.customer_name || "Pemesan",
+                      bookingCode: space.active_booking.booking_code || null,
+                      holder: space.active_booking.customer_name || (isAdminMode ? "Pemesan" : "Pengguna lain (dirahasiakan)"),
                       startTime: space.active_booking.start_time,
                       endTime: space.active_booking.end_time
                   }
                 : {
                       bookingCode: null,
-                      holder: "Pemesan Sementara",
+                      holder: "Pengguna lain (dirahasiakan)",
                       startTime: formatHour(parseInt(filterTime.value, 10)),
                       endTime: formatHour(parseInt(filterTime.value, 10) + parseInt(filterDuration.value, 10))
                   },
@@ -209,10 +221,14 @@ function getDeskButtonMeta(unitId) {
         titleText = label + " - Sedang Maintenance / Perbaikan";
     } else if (statusObj.state === "unconfirmed") {
         colorClass = "desk-unconfirmed";
-        titleText = label + " - Sedang menunggu konfirmasi oleh " + statusObj.record.holder;
+        titleText = isAdminMode
+            ? label + " - Sedang menunggu konfirmasi oleh " + statusObj.record.holder
+            : label + " - Sedang dipesan sementara (menunggu konfirmasi)";
     } else if (statusObj.state === "confirmed") {
         colorClass = "desk-confirmed";
-        titleText = label + " - Tidak Tersedia / Terkonfirmasi oleh " + statusObj.record.holder;
+        titleText = isAdminMode
+            ? label + " - Tidak Tersedia / Terkonfirmasi oleh " + statusObj.record.holder
+            : label + " - Tidak Tersedia pada jadwal ini";
     }
 
     return {
@@ -232,7 +248,7 @@ function createSideWallDeskHTML(deskNum, side) {
             type="button"
             id="desk-btn-${deskNum}"
             onclick="handleDeskClick('${deskNum}')"
-            title="${meta.titleText}"
+            title="${escapeHtml(meta.titleText)}"
             class="desk-btn ${meta.colorClass} h-[74px] w-[42px]"
         >
             <span class="${rotClass}">${deskNum}</span>
@@ -268,7 +284,7 @@ function createQuadClusterHTML(quadArray) {
                 type="button"
                 id="desk-btn-${num}"
                 onclick="handleDeskClick('${num}')"
-                title="${meta.titleText}"
+                title="${escapeHtml(meta.titleText)}"
                 class="desk-btn ${meta.colorClass} h-[42px] w-[84px]"
             >
                 ${num}
@@ -307,12 +323,12 @@ function createMeetingRoomButtonHTML(room) {
             type="button"
             id="desk-btn-${room.id}"
             onclick="handleDeskClick('${room.id}')"
-            title="${meta.titleText}"
+            title="${escapeHtml(meta.titleText)}"
             class="desk-btn ${meta.colorClass} h-[86px] w-[46px]"
         >
-            <span class="rot-right whitespace-nowrap text-xs">${room.shortLabel}</span>
+            <span class="rot-right whitespace-nowrap text-xs">${escapeHtml(room.shortLabel)}</span>
         </button>
-        <span class="meeting-room-label">${displayName}</span>
+        <span class="meeting-room-label">${escapeHtml(displayName)}</span>
     `;
 }
 
@@ -532,10 +548,7 @@ window.handleDeskClick = function(unitId) {
     }
 
     if (statusObj.state === "confirmed") {
-        showToast(
-            label + " sudah terverifikasi oleh " +
-            statusObj.record.holder + ". Silakan pilih unit lain."
-        );
+        showToast(label + " sudah terpesan pada jadwal ini. Silakan pilih unit lain.");
         return;
     }
 

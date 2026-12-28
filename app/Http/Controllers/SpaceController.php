@@ -30,6 +30,8 @@ class SpaceController extends Controller
      */
     public function availability(Request $request): JsonResponse
     {
+        Booking::expireStalePendingBookings();
+
         $validated = $request->validate([
             'date'       => ['nullable', 'date'],
             'start_time' => ['nullable', 'date_format:H:i'],
@@ -66,7 +68,9 @@ class SpaceController extends Controller
             'maintenance' => 0,
         ];
 
-        $units = $spaces->map(function (Space $space) use ($overlappingBookings, &$summary) {
+        $isStaff = $request->user()?->role === 'staff';
+
+        $units = $spaces->map(function (Space $space) use ($overlappingBookings, &$summary, $isStaff) {
             $unitBookings = $overlappingBookings->get($space->id, collect());
 
             $verifiedBooking = $unitBookings->firstWhere('status', 'verified');
@@ -112,13 +116,18 @@ class SpaceController extends Controller
                 'booking_status'   => $bookingStatus,
                 'effective_status' => $effectiveStatus,
                 'is_available'     => $effectiveStatus === 'available',
-                'active_booking'   => $activeBooking ? [
+                // Lindungi privasi: nama pemesan & kode booking hanya dikirim ke Staff/Admin
+                'active_booking'   => $activeBooking ? ($isStaff ? [
                     'booking_code'  => $activeBooking->booking_code,
                     'customer_name' => $activeBooking->customer_name,
                     'start_time'    => substr($activeBooking->start_time, 0, 5),
                     'end_time'      => substr($activeBooking->end_time, 0, 5),
                     'status'        => $activeBooking->status,
-                ] : null,
+                ] : [
+                    'start_time'    => substr($activeBooking->start_time, 0, 5),
+                    'end_time'      => substr($activeBooking->end_time, 0, 5),
+                    'status'        => $activeBooking->status,
+                ]) : null,
             ];
         });
 

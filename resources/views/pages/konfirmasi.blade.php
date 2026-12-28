@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Konfirmasi Reservasi, Invoice & Riwayat Pemesanan - NUGAS Space')
+@section('title', 'Konfirmasi Reservasi, Invoice & Riwayat Pemesanan - Urban Space')
 @section('body_class', "bg-slate-50 font-['Poppins'] text-slate-800")
 
 @section('content')
@@ -63,7 +63,11 @@
                         </p>
                     </div>
                 </div>
-                <div class="flex shrink-0 items-center gap-2">
+                <div class="flex shrink-0 flex-wrap items-center gap-2">
+                    <button id="btn-pay-pending" type="button" class="hidden items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60">
+                        <i class="fa-solid fa-credit-card"></i>
+                        <span>Bayar / Cek Status Pembayaran</span>
+                    </button>
                     <button id="btn-print-page" class="flex items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-red-600/20 transition hover:bg-red-700">
                         <i class="fa-solid fa-print"></i>
                         <span>Cetak / PDF</span>
@@ -85,7 +89,7 @@
                             <span class="rounded-md bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-200">Official Receipt</span>
                         </div>
                         <p class="mt-2 text-xs text-slate-300">Jl. Marina Emas No. 73 (Bumi Marina Emas Utara Blok F-19), Keputih, Sukolilo, Surabaya</p>
-                        <p class="text-xs text-slate-400">nugas.space</p>
+                        <p class="text-xs text-slate-400">Urban Space</p>
                     </div>
                     <div class="sm:text-right">
                         <div class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Nomor Invoice</div>
@@ -253,10 +257,10 @@
 <div class="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                             <div class="flex items-center justify-between">
                                 <span class="text-[11px] font-bold text-red-600">Konfirmasi Email (E-Ticket)</span>
-                                <span class="text-[10px] text-slate-400">Email notifikasi NUGAS Space</span>
+                                <span class="text-[10px] text-slate-400">Email notifikasi Urban Space</span>
                             </div>
                             <div class="space-y-1 text-[11px] text-slate-600">
-                                <div class="font-bold text-slate-900">Subjek: Konfirmasi Reservasi NUGAS Space</div>
+                                <div class="font-bold text-slate-900">Subjek: Konfirmasi Reservasi Urban Space</div>
                                 <p>Email akan berisi nomor invoice, detail tempat, jadwal, dan status pembayaran berdasarkan data reservasi yang tersimpan.</p>
                             </div>
                         </div>
@@ -279,9 +283,15 @@
             notifications: @json($notifications),
             userPoints: @json($userPoints ?? (int) (auth()->user()?->points ?? 0)),
             selectedCode: @json(request('code')),
+            payUrlTemplate: @json(url('/reservasi/__CODE__/pay')),
+            readOneUrlTemplate: @json(url('/konfirmasi/notifications/__ID__/read')),
             readAllUrl: @json(route('notifications.readAll')),
             csrfToken: @json(csrf_token())
         };
+    </script>
+    <script
+        src="{{ config('services.midtrans.is_production') ? 'https://app.midtrans.com/snap/snap.js' : 'https://app.sandbox.midtrans.com/snap/snap.js' }}"
+        data-client-key="{{ config('services.midtrans.client_key') }}">
     </script>
 
     <script src="{{ asset('assets/js/konfirmasi.js') }}"></script>

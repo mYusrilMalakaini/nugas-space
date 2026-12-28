@@ -176,10 +176,26 @@ class AdminController extends Controller
 
     /**
      * Menampilkan halaman Manajemen Transaksi & Monitoring 88 Unit (/admin/transaksi)
+     * Daftar Transaksi Reservasi menggunakan page-based pagination (10 data per halaman)
+     * dengan payload hemat (summary SQL + halaman aktif + monitoring per tanggal).
      */
     public function transaksi(Request $request): View|JsonResponse
     {
-        $transactions = $this->getFormattedTransactions();
+        Booking::expireStalePendingBookings();
+
+        $monitorDate = trim((string) $request->query('monitor_date', now()->toDateString()));
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $monitorDate)) {
+            $monitorDate = now()->toDateString();
+        }
+
+        $partial = (string) $request->query('partial', '');
+
+        if ($request->expectsJson() && $partial === 'table') {
+            return response()->json([
+                'success'   => true,
+                'paginated' => $this->getPaginatedTransactions($request, 10),
+            ]);
+        }
 
         $spaces = Space::orderBy('id')->get()->map(fn (Space $space) => [
             'id'              => $space->id,
@@ -191,17 +207,36 @@ class AdminController extends Controller
             'physical_status' => $space->status,
         ])->values();
 
+        if ($request->expectsJson() && $partial === 'monitor') {
+            return response()->json([
+                'success'             => true,
+                'monitor_date'        => $monitorDate,
+                'monitoring_bookings' => $this->getMonitoringBookings($monitorDate),
+                'spaces'              => $spaces,
+            ]);
+        }
+
+        $summary               = $this->getTransactionSummary();
+        $paginatedTransactions = $this->getPaginatedTransactions($request, 10);
+        $monitoringBookings    = $this->getMonitoringBookings($monitorDate);
+
         if ($request->expectsJson()) {
             return response()->json([
-                'success'      => true,
-                'transactions' => $transactions,
-                'spaces'       => $spaces,
+                'success'             => true,
+                'summary'             => $summary,
+                'paginated'           => $paginatedTransactions,
+                'monitor_date'        => $monitorDate,
+                'monitoring_bookings' => $monitoringBookings,
+                'spaces'              => $spaces,
             ]);
         }
 
         return view('admin.transaksi', [
-            'transactions' => $transactions,
-            'spaces'       => $spaces,
+            'summary'               => $summary,
+            'paginatedTransactions' => $paginatedTransactions,
+            'monitorDate'           => $monitorDate,
+            'monitoringBookings'    => $monitoringBookings,
+            'spaces'                => $spaces,
         ]);
     }
 
@@ -278,14 +313,19 @@ class AdminController extends Controller
 
             foreach ($conflictingPendings as $conflict) {
                 $conflict->update(['status' => 'cancelled']);
+                $refundedPoints = $conflict->refundPointsIfNeeded();
 
                 if ($conflict->user_id) {
+                    $refundInfo = $refundedPoints > 0
+                        ? " Sebanyak {$refundedPoints} poin telah dikembalikan ke saldo kamu."
+                        : '';
+
                     BookingNotification::create([
                         'user_id'     => $conflict->user_id,
                         'booking_id'  => $conflict->id,
                         'type'        => 'warning',
                         'title'       => 'Reservasi Dibatalkan (Slot Terisi)',
-                        'description' => "Reservasi {$conflict->booking_code} dibatalkan karena slot waktu tersebut telah lebih dulu terverifikasi oleh pemesan lain.",
+                        'description' => "Reservasi {$conflict->booking_code} dibatalkan karena slot waktu tersebut telah lebih dulu terverifikasi oleh pemesan lain.{$refundInfo}",
                     ]);
                 }
             }
@@ -320,21 +360,31 @@ class AdminController extends Controller
                 'status' => 'cancelled',
             ]);
 
+            $refundedPoints = $lockedBooking->refundPointsIfNeeded();
+
             if ($lockedBooking->user_id) {
                 $spaceLabel = $lockedBooking->space?->name ?? 'Ruangan';
+                $refundInfo = $refundedPoints > 0
+                    ? " Sebanyak {$refundedPoints} poin telah dikembalikan ke saldo kamu."
+                    : '';
+
                 BookingNotification::create([
                     'user_id'     => $lockedBooking->user_id,
                     'booking_id'  => $lockedBooking->id,
                     'type'        => 'warning',
                     'title'       => 'Reservasi Dibatalkan',
-                    'description' => "Reservasi {$lockedBooking->booking_code} ({$spaceLabel}) telah dibatalkan oleh admin.",
+                    'description' => "Reservasi {$lockedBooking->booking_code} ({$spaceLabel}) telah dibatalkan oleh admin.{$refundInfo}",
                 ]);
             }
+
+            $refundMsg = $refundedPoints > 0
+                ? " ({$refundedPoints} poin dikembalikan ke pemesan)."
+                : '.';
 
             return $this->transactionActionResponse(
                 $request,
                 true,
-                "Transaksi {$lockedBooking->booking_code} telah dibatalkan."
+                "Transaksi {$lockedBooking->booking_code} telah dibatalkan{$refundMsg}"
             );
         });
     }
@@ -372,24 +422,27 @@ class AdminController extends Controller
             ]);
 
             foreach ($bookings as $booking) {
-                fputcsv($handle, [
-                    $booking->booking_code,
-                    $booking->customer_name,
-                    $booking->customer_email ?? '-',
-                    $booking->space?->code ?? '-',
-                    $booking->space?->name ?? '-',
-                    $booking->booking_date?->format('Y-m-d'),
-                    substr((string) $booking->start_time, 0, 5),
-                    substr((string) $booking->end_time, 0, 5),
-                    $booking->duration,
-                    $booking->payment_method,
-                    $booking->payment_provider ?? '-',
-                    $booking->total_price,
-                    $booking->points_earned,
-                    $this->formatStatusLabel($booking->status),
-                    $booking->created_at?->format('Y-m-d H:i:s'),
-                    $booking->verified_at?->format('Y-m-d H:i:s') ?? '-',
-                ]);
+                fputcsv($handle, array_map(
+                    fn ($cell) => $this->sanitizeCsvCell($cell),
+                    [
+                        $booking->booking_code,
+                        $booking->customer_name,
+                        $booking->customer_email ?? '-',
+                        $booking->space?->code ?? '-',
+                        $booking->space?->name ?? '-',
+                        $booking->booking_date?->format('Y-m-d'),
+                        substr((string) $booking->start_time, 0, 5),
+                        substr((string) $booking->end_time, 0, 5),
+                        $booking->duration,
+                        $booking->payment_method,
+                        $booking->payment_provider ?? '-',
+                        $booking->total_price,
+                        $booking->points_earned,
+                        $this->formatStatusLabel($booking->status),
+                        $booking->created_at?->format('Y-m-d H:i:s'),
+                        $booking->verified_at?->format('Y-m-d H:i:s') ?? '-',
+                    ]
+                ));
             }
 
             fclose($handle);
@@ -398,34 +451,170 @@ class AdminController extends Controller
         ]);
     }
 
-    private function getFormattedTransactions()
+    private function sanitizeCsvCell(mixed $value): string
     {
-        return Booking::with('space')
-            ->latest()
+        $str = (string) ($value ?? '');
+        if ($str !== '' && preg_match('/^[=+\-@\t\r]/', $str)) {
+            return "'" . $str;
+        }
+        return $str;
+    }
+
+    private function getTransactionSummary(): array
+    {
+        $total = Booking::count();
+        $pending = Booking::whereIn('status', ['pending_payment', 'waiting_verification'])->count();
+        $verified = Booking::where('status', 'verified')->count();
+        $verifiedRevenue = (int) Booking::where('status', 'verified')->sum('total_price');
+
+        $cashCount = Booking::where('status', '!=', 'cancelled')
+            ->where('payment_method', 'cash')
+            ->count();
+        $cashRevenue = (int) Booking::where('status', 'verified')
+            ->where('payment_method', 'cash')
+            ->sum('total_price');
+
+        $noncashCount = Booking::where('status', '!=', 'cancelled')
+            ->where('payment_method', 'noncash')
+            ->count();
+        $noncashRevenue = (int) Booking::where('status', 'verified')
+            ->where('payment_method', 'noncash')
+            ->sum('total_price');
+
+        return [
+            'total_transactions'    => $total,
+            'pending_transactions'  => $pending,
+            'verified_transactions' => $verified,
+            'verified_revenue'      => $verifiedRevenue,
+            'cash_count'            => $cashCount,
+            'cash_revenue'          => $cashRevenue,
+            'noncash_count'         => $noncashCount,
+            'noncash_revenue'       => $noncashRevenue,
+        ];
+    }
+
+    private function getMonitoringBookings(string $date)
+    {
+        return Booking::with('space:id,unit_id,code,name')
+            ->whereDate('booking_date', $date)
+            ->where('status', '!=', 'cancelled')
             ->get()
             ->map(fn (Booking $booking) => [
-                'db_id'            => $booking->id,
-                'booking_code'     => $booking->booking_code,
-                'customer_name'    => $booking->customer_name,
-                'customer_email'   => $booking->customer_email ?? '-',
-                'unit_id'          => $booking->space?->unit_id ?? '-',
-                'space_code'       => $booking->space?->code ?? '-',
-                'space_name'       => $booking->space?->name ?? 'Ruangan',
-                'category'         => $booking->space?->category ?? '-',
-                'date'             => $booking->booking_date?->format('Y-m-d'),
-                'start_time'       => substr((string) $booking->start_time, 0, 5),
-                'end_time'         => substr((string) $booking->end_time, 0, 5),
-                'duration'         => (int) $booking->duration,
-                'payment_method'   => $booking->payment_method,
-                'payment_provider' => $booking->payment_provider ?? '-',
-                'total_price'      => (int) $booking->total_price,
-                'points_earned'    => (int) $booking->points_earned,
-                'status'           => $booking->status,
-                'status_label'     => $this->formatStatusLabel($booking->status),
-                'created_at'       => $booking->created_at?->toIso8601String(),
-                'verified_at'      => $booking->verified_at?->toIso8601String(),
+                'db_id'         => $booking->id,
+                'booking_code'  => $booking->booking_code,
+                'customer_name' => $booking->customer_name,
+                'unit_id'       => $booking->space?->unit_id ?? '-',
+                'date'          => $booking->booking_date?->format('Y-m-d'),
+                'start_time'    => substr((string) $booking->start_time, 0, 5),
+                'end_time'      => substr((string) $booking->end_time, 0, 5),
+                'status'        => $booking->status,
             ])
             ->values();
+    }
+
+    private function formatTransaction(Booking $booking, bool $hasVerifiedConflict = false): array
+    {
+        return [
+            'db_id'                 => $booking->id,
+            'booking_code'          => $booking->booking_code,
+            'customer_name'         => $booking->customer_name,
+            'customer_email'        => $booking->customer_email ?? '-',
+            'unit_id'               => $booking->space?->unit_id ?? '-',
+            'space_code'            => $booking->space?->code ?? '-',
+            'space_name'            => $booking->space?->name ?? 'Ruangan',
+            'category'              => $booking->space?->category ?? '-',
+            'date'                  => $booking->booking_date?->format('Y-m-d'),
+            'start_time'            => substr((string) $booking->start_time, 0, 5),
+            'end_time'              => substr((string) $booking->end_time, 0, 5),
+            'duration'              => (int) $booking->duration,
+            'payment_method'        => $booking->payment_method,
+            'payment_provider'      => $booking->payment_provider ?? '-',
+            'total_price'           => (int) $booking->total_price,
+            'points_earned'         => (int) $booking->points_earned,
+            'status'                => $booking->status,
+            'status_label'          => $this->formatStatusLabel($booking->status),
+            'has_verified_conflict' => $hasVerifiedConflict,
+            'created_at'            => $booking->created_at?->toIso8601String(),
+            'verified_at'           => $booking->verified_at?->toIso8601String(),
+        ];
+    }
+
+    private function getPaginatedTransactions(Request $request, int $perPage = 10): array
+    {
+        $query = Booking::with('space')->latest();
+
+        $status = trim((string) $request->query('status', 'all'));
+        if ($status !== '' && $status !== 'all') {
+            $query->where('status', $status);
+        }
+
+        $search = trim((string) $request->query('search', ''));
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('booking_code', 'like', "%{$search}%")
+                    ->orWhere('customer_name', 'like', "%{$search}%")
+                    ->orWhere('customer_email', 'like', "%{$search}%")
+                    ->orWhereHas('space', function ($spaceQuery) use ($search) {
+                        $spaceQuery->where('name', 'like', "%{$search}%")
+                            ->orWhere('code', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        $requestedPage = max(1, (int) $request->query('page', 1));
+        $paginator     = $query->paginate($perPage, ['*'], 'page', $requestedPage)->withQueryString();
+
+        if ($requestedPage > $paginator->lastPage() && $paginator->lastPage() >= 1) {
+            $paginator = $query->paginate($perPage, ['*'], 'page', $paginator->lastPage())->withQueryString();
+        }
+
+        $pageBookings = $paginator->getCollection();
+
+        // Hitung konflik jadwal hanya terhadap booking verified pada tanggal & ruang di halaman aktif
+        $pendingItems = $pageBookings->filter(
+            fn (Booking $b) => in_array($b->status, ['pending_payment', 'waiting_verification'], true)
+        );
+
+        $verifiedBySpaceDate = collect();
+        if ($pendingItems->isNotEmpty()) {
+            $spaceIds = $pendingItems->pluck('space_id')->unique()->values();
+            $dates    = $pendingItems->map(fn (Booking $b) => $b->booking_date?->toDateString())->filter()->unique()->values();
+
+            $verifiedBySpaceDate = Booking::whereIn('space_id', $spaceIds)
+                ->whereIn('booking_date', $dates)
+                ->where('status', 'verified')
+                ->get(['id', 'space_id', 'booking_date', 'start_time', 'end_time']);
+        }
+
+        $items = $pageBookings
+            ->map(function (Booking $booking) use ($verifiedBySpaceDate) {
+                $hasConflict = false;
+                if (in_array($booking->status, ['pending_payment', 'waiting_verification'], true)) {
+                    $bDate = $booking->booking_date?->toDateString();
+                    $hasConflict = $verifiedBySpaceDate->contains(function (Booking $other) use ($booking, $bDate) {
+                        return $other->id !== $booking->id
+                            && $other->space_id === $booking->space_id
+                            && $other->booking_date?->toDateString() === $bDate
+                            && $booking->start_time < $other->end_time
+                            && $other->start_time < $booking->end_time;
+                    });
+                }
+
+                return $this->formatTransaction($booking, $hasConflict);
+            })
+            ->values();
+
+        return [
+            'items'      => $items,
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page'    => $paginator->lastPage(),
+                'per_page'     => $paginator->perPage(),
+                'total'        => $paginator->total(),
+                'from'         => $paginator->firstItem() ?? 0,
+                'to'           => $paginator->lastItem() ?? 0,
+            ],
+        ];
     }
 
     private function formatStatusLabel(string $status): string
@@ -445,10 +634,18 @@ class AdminController extends Controller
         int $statusCode = 200
     ): JsonResponse|RedirectResponse {
         if ($request->expectsJson()) {
+            $monitorDate = trim((string) $request->query('monitor_date', now()->toDateString()));
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $monitorDate)) {
+                $monitorDate = now()->toDateString();
+            }
+
             return response()->json([
-                'success'      => $success,
-                'message'      => $message,
-                'transactions' => $this->getFormattedTransactions(),
+                'success'             => $success,
+                'message'             => $message,
+                'summary'             => $this->getTransactionSummary(),
+                'paginated'           => $this->getPaginatedTransactions($request, 10),
+                'monitor_date'        => $monitorDate,
+                'monitoring_bookings' => $this->getMonitoringBookings($monitorDate),
             ], $statusCode);
         }
 

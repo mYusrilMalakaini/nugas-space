@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class Booking extends Model
 {
@@ -19,21 +20,26 @@ class Booking extends Model
         'start_time',
         'end_time',
         'duration',
+        'unit_price',
         'total_price',
+        'points_used',
+        'points_refunded',
         'points_earned',
         'payment_method',
         'payment_provider',
         'snap_token',
         'status',
+        'expires_at',
         'verified_at',
-        
     ];
 
     protected function casts(): array
     {
         return [
-            'booking_date' => 'date',
-            'verified_at'  => 'datetime',
+            'booking_date'    => 'date',
+            'points_refunded' => 'boolean',
+            'expires_at'      => 'datetime',
+            'verified_at'     => 'datetime',
         ];
     }
 
@@ -50,5 +56,77 @@ class Booking extends Model
     public function notifications(): HasMany
     {
         return $this->hasMany(BookingNotification::class);
+    }
+
+    /**
+     * Kembalikan poin yang sudah dipotong ke akun pengguna secara idempoten saat booking dibatalkan/kedaluwarsa.
+     */
+    public function refundPointsIfNeeded(): int
+    {
+        $pointsToRefund = (int) $this->points_used;
+
+        if ($this->points_refunded || $pointsToRefund <= 0 || !$this->user_id) {
+            return 0;
+        }
+
+        $updated = self::where('id', $this->id)
+            ->where('points_refunded', false)
+            ->update(['points_refunded' => true]);
+
+        if ($updated > 0) {
+            User::where('id', $this->user_id)->increment('points', $pointsToRefund);
+            $this->points_refunded = true;
+            return $pointsToRefund;
+        }
+
+        return 0;
+    }
+
+    /**
+     * Batalkan otomatis booking pending_payment yang melewati batas waktu expires_at dan refund poinnya.
+     */
+    public static function expireStalePendingBookings(): int
+    {
+        $staleIds = self::where('status', 'pending_payment')
+            ->whereNotNull('expires_at')
+            ->where('expires_at', '<', now())
+            ->pluck('id');
+
+        if ($staleIds->isEmpty()) {
+            return 0;
+        }
+
+        $expiredCount = 0;
+
+        DB::transaction(function () use ($staleIds, &$expiredCount) {
+            $staleBookings = self::with('space')
+                ->whereIn('id', $staleIds)
+                ->where('status', 'pending_payment')
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($staleBookings as $booking) {
+                $booking->update(['status' => 'cancelled']);
+                $refunded = $booking->refundPointsIfNeeded();
+                $expiredCount++;
+
+                if ($booking->user_id) {
+                    $spaceLabel = $booking->space?->name ?? 'Ruangan';
+                    $refundNote = $refunded > 0
+                        ? " Sebanyak {$refunded} poin yang digunakan telah dikembalikan ke saldo kamu."
+                        : '';
+
+                    BookingNotification::create([
+                        'user_id'     => $booking->user_id,
+                        'booking_id'  => $booking->id,
+                        'type'        => 'warning',
+                        'title'       => 'Reservasi Kedaluwarsa Otomatis',
+                        'description' => "Reservasi {$booking->booking_code} ({$spaceLabel}) dibatalkan otomatis karena melewati batas waktu pembayaran.{$refundNote}",
+                    ]);
+                }
+            }
+        });
+
+        return $expiredCount;
     }
 }

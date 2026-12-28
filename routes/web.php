@@ -1,8 +1,8 @@
 <?php
 
-use App\Http\Controllers\BookingConfirmationController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BookingConfirmationController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\SpaceController;
@@ -18,16 +18,36 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [PageController::class, 'beranda'])
     ->name('beranda');
 
-Route::get('/login', [AuthController::class, 'showLogin'])
-    ->name('login');
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'showLogin'])
+        ->name('login');
 
-Route::post('/login', [AuthController::class, 'login'])
-    ->name('login.process');
+    Route::post('/login', [AuthController::class, 'login'])
+        ->middleware('throttle:5,1')
+        ->name('login.process');
 
-Route::post('/register', [AuthController::class, 'register'])
-    ->name('register');
+    Route::post('/register', [AuthController::class, 'register'])
+        ->middleware('throttle:5,1')
+        ->name('register');
+
+    // Forgot & Reset Password (Token berlaku 5 menit)
+    Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])
+        ->name('password.request');
+
+    Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])
+        ->middleware('throttle:5,1')
+        ->name('password.email');
+
+    Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])
+        ->name('password.reset');
+
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])
+        ->middleware('throttle:5,1')
+        ->name('password.update');
+});
 
 Route::post('/logout', [AuthController::class, 'logout'])
+    ->middleware('auth')
     ->name('logout');
 
 // Bagian Jiwa — Katalog & Cek Ketersediaan Denah
@@ -36,6 +56,10 @@ Route::get('/fasilitas', [SpaceController::class, 'index'])
 
 Route::get('/fasilitas/availability', [SpaceController::class, 'availability'])
     ->name('fasilitas.availability');
+
+// Webhook Midtrans (CSRF dikecualikan di bootstrap/app.php, diamankan dengan verifikasi SHA-512 signature)
+Route::post('/webhooks/midtrans', [BookingController::class, 'midtransWebhook'])
+    ->name('webhooks.midtrans');
 
 /*
 |--------------------------------------------------------------------------
@@ -62,6 +86,12 @@ Route::middleware('auth')->group(function () {
     // Riwayat booking
     Route::get('/riwayat-booking', [BookingConfirmationController::class, 'history'])
         ->name('booking.history');
+
+    // Tandai satu notifikasi sudah dibaca
+    Route::patch(
+        '/konfirmasi/notifications/{notification}/read',
+        [BookingConfirmationController::class, 'readNotification']
+    )->name('notifications.readOne');
 
     // Tandai semua notifikasi sudah dibaca
     Route::patch(

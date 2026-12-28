@@ -55,17 +55,40 @@
                         </div>
                     </div>
 
-                    <div>
-                        <label for="spaceType" class="mb-2 block text-xs font-semibold text-slate-600">Pilih tipe tempat</label>
-                        <select id="spaceType" required
-                            class="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100">
-                            @foreach ($spaceTypes as $type)
-                                <option value="{{ $type['value'] }}" data-price="{{ $type['price'] }}">
-                                    {{ $type['label'] }}
-                                </option>
-                            @endforeach
-                        </select>
-                        <p class="mt-2 text-[11px] text-slate-400">Harga mengikuti informasi tipe tempat pada halaman Beranda.</p>
+                    <div
+                        id="directSpaceSelector"
+                        class="{{ ($selectedSpace || request('unit_id')) ? 'hidden' : '' }} rounded-xl border border-slate-200 bg-slate-50/70 p-4"
+                    >
+                        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <p class="text-xs font-bold text-slate-700">Pilih Tipe Ruang &amp; Unit</p>
+                                <p class="text-[11px] text-slate-500">Pilih kategori tempat dan unit spesifik, atau biarkan otomatis.</p>
+                            </div>
+                            <a href="{{ route('fasilitas') }}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-red-600 transition hover:text-red-700 hover:underline">
+                                <i class="fa-regular fa-map"></i>
+                                <span>Pilih dari Denah</span>
+                            </a>
+                        </div>
+
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <div>
+                                <label for="directSpaceType" class="mb-1.5 block text-xs font-semibold text-slate-600">Tipe tempat</label>
+                                <select id="directSpaceType"
+                                    class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100">
+                                    @foreach ($spaceTypes as $spaceType)
+                                        <option value="{{ $spaceType['value'] }}">{{ $spaceType['label'] }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="directUnitSelect" class="mb-1.5 block text-xs font-semibold text-slate-600">Pilih unit (opsional)</label>
+                                <select id="directUnitSelect"
+                                    class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100">
+                                    <option value="">Otomatis pilih unit kosong</option>
+                                </select>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="grid gap-5 sm:grid-cols-3">
@@ -85,9 +108,9 @@
                             <label for="duration" class="mb-2 block text-xs font-semibold text-slate-600">Durasi</label>
                             <select id="duration" required
                                 class="w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100">
-                                @foreach ([1, 2, 3, 4, 5, 6, 8] as $dur)
+                                @for ($dur = 1; $dur <= 9; $dur++)
                                     <option value="{{ $dur }}">{{ $dur }} jam</option>
-                                @endforeach
+                                @endfor
                             </select>
                         </div>
                     </div>
@@ -187,17 +210,6 @@
                                 </span>
                             </label>
                         </div>
-
-                        <div id="noncashOptions" class="mt-4 hidden">
-                            <label for="paymentProvider" class="mb-2 block text-xs font-semibold text-slate-600">Pilih pembayaran non-cash</label>
-                            <select id="paymentProvider"
-                                class="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100">
-                                <option value="QRIS">QRIS</option>
-                                <option value="Transfer Bank">Transfer Bank</option>
-                                <option value="E-wallet">E-wallet (GoPay / OVO / ShopeePay)</option>
-                            </select>
-                           <p class="mt-2 text-[11px] text-slate-400">Pembayaran non-cash diproses secara aman melalui Midtrans Payment Gateway.</p>
-                        </div>
                     </div>
 
                     <button id="submitBookingButton" type="submit"
@@ -269,7 +281,7 @@
                         <p class="mt-2 text-sm font-extrabold text-slate-800">
                             +<span id="estimatedEarnPoints">30</span> Poin
                         </p>
-                        <p class="mt-1 text-[11px] text-slate-500">Cashback 10% dari subtotal, dikonversi dengan nilai 1 poin = Rp50.</p>
+                        <p class="mt-1 text-[11px] text-slate-500">Cashback 10% dari total pembayaran setelah diskon poin (1 poin = Rp50).</p>
                     </div>
                 </section>
 
@@ -332,6 +344,19 @@
 @endsection
 
 @push('scripts')
+    @php
+        $spacesPayload = $spaces->map(function ($s) {
+            return [
+                'unit_id' => $s->unit_id,
+                'code' => $s->code,
+                'name' => $s->name,
+                'category' => $s->category,
+                'floor' => $s->floor,
+                'price' => (int) $s->price,
+                'status' => $s->status,
+            ];
+        })->values();
+    @endphp
     <script>
         window.RESERVASI_DATA = {
             storeUrl: @json(route('reservasi.store')),
@@ -341,6 +366,11 @@
             userPoints: @json($userPoints ?? 0),
             userEmail: @json(auth()->user()?->email),
             selectedSpace: @json($selectedSpace),
+            spaces: @json($spacesPayload),
+            defaultPrices: {
+                individual: @json($spaceTypes[0]['price'] ?? 15000),
+                meeting: @json($spaceTypes[1]['price'] ?? 40000),
+            },
             queryParams: {
                 unit_id: @json(request('unit_id')),
                 date: @json(request('date')),

@@ -14,7 +14,7 @@ class UserSeeder extends Seeder
             ['email' => 'admin@gmail.com'],
             [
                 'name' => 'Admin Urban Space',
-                'password' => Hash::make('admin'),
+                'password' => Hash::make('AdminUrban#2026'),
                 'role' => 'staff',
                 'phone' => '081234567890',
                 'points' => 0,

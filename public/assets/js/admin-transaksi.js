@@ -2,18 +2,74 @@ const serverData = window.ADMIN_TRANSAKSI_DATA || {};
 const csrfToken =
     document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
 
-let transactionsState = Array.isArray(serverData.transactions)
-    ? serverData.transactions
+const PER_PAGE = 10;
+
+let summaryState = serverData.summary || {
+    total_transactions: 0,
+    pending_transactions: 0,
+    verified_transactions: 0,
+    verified_revenue: 0,
+    cash_count: 0,
+    cash_revenue: 0,
+    noncash_count: 0,
+    noncash_revenue: 0
+};
+
+let paginatedItems = Array.isArray(serverData.paginated?.items)
+    ? serverData.paginated.items
+    : [];
+
+let paginationMeta = serverData.paginated?.pagination || {
+    current_page: 1,
+    last_page: 1,
+    per_page: PER_PAGE,
+    total: paginatedItems.length,
+    from: paginatedItems.length ? 1 : 0,
+    to: paginatedItems.length
+};
+
+let monitoringBookingsState = Array.isArray(serverData.monitoringBookings)
+    ? serverData.monitoringBookings
     : [];
 
 let spacesState = Array.isArray(serverData.spaces)
     ? serverData.spaces
     : [];
 
+let searchDebounceTimer = null;
+let latestPageRequestId = 0;
+let latestMonitorRequestId = 0;
+
 const tableBody = document.getElementById("transactionTable");
 const searchInput = document.getElementById("searchInput");
 const statusFilter = document.getElementById("statusFilter");
 const refreshButton = document.getElementById("refreshButton");
+const paginationControls = document.getElementById("paginationControls");
+const monitorDateInput = document.getElementById("monitorDate");
+const monitorTimeInput = document.getElementById("monitorTime");
+const monitorDurationInput = document.getElementById("monitorDuration");
+
+// Mobile sidebar drawer toggle (seragam dengan admin/dashboard & admin/denah)
+const sidebarEl = document.getElementById("sidebar");
+const sidebarBackdrop = document.getElementById("sidebarBackdrop");
+const openSidebarBtn = document.getElementById("openSidebarBtn");
+const closeSidebarBtn = document.getElementById("closeSidebarBtn");
+
+function openSidebar() {
+    if (!sidebarEl) return;
+    sidebarEl.classList.remove("-translate-x-full");
+    if (sidebarBackdrop) sidebarBackdrop.classList.remove("hidden");
+}
+
+function closeSidebar() {
+    if (!sidebarEl) return;
+    sidebarEl.classList.add("-translate-x-full");
+    if (sidebarBackdrop) sidebarBackdrop.classList.add("hidden");
+}
+
+if (openSidebarBtn) openSidebarBtn.addEventListener("click", openSidebar);
+if (closeSidebarBtn) closeSidebarBtn.addEventListener("click", closeSidebar);
+if (sidebarBackdrop) sidebarBackdrop.addEventListener("click", closeSidebar);
 
 function money(value) {
     return (
@@ -51,29 +107,39 @@ function minutes(value) {
     return (parts[0] || 0) * 60 + (parts[1] || 0);
 }
 
-function hasVerifiedSlotConflict(candidate) {
-    const startA = minutes(candidate.start_time);
-    const endA = minutes(candidate.end_time);
-
-    return transactionsState.some((other) => {
-        if (
-            other.db_id === candidate.db_id ||
-            other.status !== "verified" ||
-            other.date !== candidate.date ||
-            String(other.unit_id).toUpperCase() !== String(candidate.unit_id).toUpperCase()
-        ) {
-            return false;
-        }
-        const startB = minutes(other.start_time);
-        const endB = minutes(other.end_time);
-        return startA < endB && startB < endA;
-    });
+function renderSummary() {
+    document.getElementById("totalTransactions").textContent = Number(
+        summaryState.total_transactions || 0
+    );
+    document.getElementById("pendingTransactions").textContent = Number(
+        summaryState.pending_transactions || 0
+    );
+    document.getElementById("verifiedTransactions").textContent = Number(
+        summaryState.verified_transactions || 0
+    );
+    document.getElementById("verifiedRevenue").textContent = money(
+        summaryState.verified_revenue || 0
+    );
+    document.getElementById("cashCount").textContent = Number(
+        summaryState.cash_count || 0
+    );
+    document.getElementById("cashRevenue").textContent = money(
+        summaryState.cash_revenue || 0
+    );
+    document.getElementById("noncashCount").textContent = Number(
+        summaryState.noncash_count || 0
+    );
+    document.getElementById("noncashRevenue").textContent = money(
+        summaryState.noncash_revenue || 0
+    );
+    document.getElementById("reportPeriod").textContent =
+        "Diperbarui " + new Date().toLocaleString("id-ID");
 }
 
 function renderUnitMonitoring() {
-    const date = document.getElementById("monitorDate").value;
-    const time = document.getElementById("monitorTime").value || "09:00";
-    const duration = Number(document.getElementById("monitorDuration").value || 1);
+    const date = monitorDateInput ? monitorDateInput.value : "";
+    const time = (monitorTimeInput && monitorTimeInput.value) || "09:00";
+    const duration = Number((monitorDurationInput && monitorDurationInput.value) || 1);
     const start = minutes(time);
     const end = start + duration * 60;
 
@@ -85,8 +151,8 @@ function renderUnitMonitoring() {
             return {
                 code: space.code,
                 type: typeLabel,
-                categoryKey: "booked",
-                badgeClass: "bg-slate-100 text-slate-700",
+                categoryKey: "maintenance",
+                badgeClass: "bg-slate-200 text-slate-700",
                 status: "Maintenance (Nonaktif)",
                 detail: "Unit sedang dalam perbaikan dari Dashboard Admin"
             };
@@ -103,8 +169,8 @@ function renderUnitMonitoring() {
             };
         }
 
-        // Prioritas 2: Cek jadwal booking aktif di MySQL
-        const overlapping = transactionsState.filter((tx) => {
+        // Prioritas 2: Cek jadwal booking aktif pada tanggal monitoring
+        const overlapping = monitoringBookingsState.filter((tx) => {
             if (
                 String(tx.unit_id).toUpperCase() !== String(space.unit_id).toUpperCase() ||
                 tx.date !== date ||
@@ -154,10 +220,15 @@ function renderUnitMonitoring() {
     const available = rows.filter((r) => r.categoryKey === "available").length;
     const pending = rows.filter((r) => r.categoryKey === "pending").length;
     const booked = rows.filter((r) => r.categoryKey === "booked").length;
+    const maintenance = rows.filter((r) => r.categoryKey === "maintenance").length;
 
     document.getElementById("availableUnits").textContent = available + " unit";
     document.getElementById("pendingUnits").textContent = pending + " unit";
     document.getElementById("bookedUnits").textContent = booked + " unit";
+    const maintenanceEl = document.getElementById("maintenanceUnits");
+    if (maintenanceEl) {
+        maintenanceEl.textContent = maintenance + " unit";
+    }
 
     const body = document.getElementById("unitMonitoringTable");
     if (!rows.length) {
@@ -188,72 +259,103 @@ function renderUnitMonitoring() {
         .join("");
 }
 
-function render() {
-    const activeTransactions = transactionsState.filter(
-        (item) => item.status !== "cancelled"
-    );
-    const verified = transactionsState.filter(
-        (item) => item.status === "verified"
-    );
-    const pending = transactionsState.filter(
-        (item) =>
-            item.status === "pending_payment" ||
-            item.status === "waiting_verification"
-    );
+function buildQueryParams(page) {
+    const params = new URLSearchParams();
+    params.set("page", String(Math.max(1, Number(page) || 1)));
 
-    const verifiedRevenue = verified.reduce(
-        (sum, item) => sum + Number(item.total_price || 0),
-        0
-    );
+    const query = searchInput.value.trim();
+    if (query) {
+        params.set("search", query);
+    }
 
-    const cash = activeTransactions.filter(
-        (item) => item.payment_method === "cash"
-    );
-    const noncash = activeTransactions.filter(
-        (item) => item.payment_method === "noncash"
-    );
+    const status = statusFilter.value;
+    if (status && status !== "all") {
+        params.set("status", status);
+    }
 
-    const cashRevenue = cash
-        .filter((item) => item.status === "verified")
-        .reduce((sum, item) => sum + Number(item.total_price || 0), 0);
+    return params;
+}
 
-    const noncashRevenue = noncash
-        .filter((item) => item.status === "verified")
-        .reduce((sum, item) => sum + Number(item.total_price || 0), 0);
+function renderPaginationControls() {
+    if (!paginationControls) return;
 
-    document.getElementById("totalTransactions").textContent =
-        transactionsState.length;
-    document.getElementById("pendingTransactions").textContent = pending.length;
-    document.getElementById("verifiedTransactions").textContent = verified.length;
-    document.getElementById("verifiedRevenue").textContent = money(verifiedRevenue);
-    document.getElementById("cashCount").textContent = cash.length;
-    document.getElementById("cashRevenue").textContent = money(cashRevenue);
-    document.getElementById("noncashCount").textContent = noncash.length;
-    document.getElementById("noncashRevenue").textContent = money(noncashRevenue);
-    document.getElementById("reportPeriod").textContent =
-        "Diperbarui " + new Date().toLocaleString("id-ID");
+    const currentPage = Math.max(1, Number(paginationMeta.current_page || 1));
+    const lastPage = Math.max(1, Number(paginationMeta.last_page || 1));
+    const total = Number(paginationMeta.total || 0);
 
-    const query = searchInput.value.trim().toLowerCase();
-    const filter = statusFilter.value;
+    if (total === 0) {
+        paginationControls.innerHTML = "";
+        return;
+    }
 
-    const filtered = transactionsState.filter((item) => {
-        const matchQuery = [
-            item.booking_code,
-            item.customer_name,
-            item.customer_email,
-            item.space_name,
-            item.space_code
-        ].some((value) => String(value || "").toLowerCase().includes(query));
+    const isFirst = currentPage <= 1;
+    const isLast = currentPage >= lastPage;
 
-        const matchStatus = filter === "all" || item.status === filter;
-        return matchQuery && matchStatus;
-    });
+    const navBtnClass = (disabled) =>
+        "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition " +
+        (disabled
+            ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-300"
+            : "cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-600");
 
-    if (!filtered.length) {
+    let startPage = Math.max(1, currentPage - 2);
+    let endPage = Math.min(lastPage, startPage + 4);
+    if (endPage - startPage < 4) {
+        startPage = Math.max(1, endPage - 4);
+    }
+
+    let pageButtonsHTML = "";
+    for (let p = startPage; p <= endPage; p++) {
+        const isActive = p === currentPage;
+        pageButtonsHTML +=
+            '<button type="button" data-page="' +
+            p +
+            '" ' +
+            (isActive ? 'aria-current="page" ' : "") +
+            'class="min-w-[32px] rounded-lg border px-2.5 py-1.5 text-center text-xs font-semibold transition ' +
+            (isActive
+                ? "border-red-600 bg-red-600 text-white shadow-xs"
+                : "cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-600") +
+            '">' +
+            p +
+            "</button>";
+    }
+
+    paginationControls.innerHTML =
+        '<button type="button" data-page="1" ' +
+        (isFirst ? "disabled " : "") +
+        'class="' +
+        navBtnClass(isFirst) +
+        '"><i class="fa-solid fa-angles-left text-[10px]"></i><span>First</span></button>' +
+        '<button type="button" data-page="' +
+        Math.max(1, currentPage - 1) +
+        '" ' +
+        (isFirst ? "disabled " : "") +
+        'class="' +
+        navBtnClass(isFirst) +
+        '"><i class="fa-solid fa-angle-left text-[10px]"></i><span>Previous</span></button>' +
+        pageButtonsHTML +
+        '<button type="button" data-page="' +
+        Math.min(lastPage, currentPage + 1) +
+        '" ' +
+        (isLast ? "disabled " : "") +
+        'class="' +
+        navBtnClass(isLast) +
+        '"><span>Next</span><i class="fa-solid fa-angle-right text-[10px]"></i></button>' +
+        '<button type="button" data-page="' +
+        lastPage +
+        '" ' +
+        (isLast ? "disabled " : "") +
+        'class="' +
+        navBtnClass(isLast) +
+        '"><span>Last</span><i class="fa-solid fa-angles-right text-[10px]"></i></button>';
+}
+
+function renderTransactionsTable() {
+    if (!paginatedItems.length) {
         tableBody.innerHTML =
             '<tr><td colspan="6" class="px-5 py-12 text-center text-slate-400">Tidak ada transaksi yang cocok. Buat reservasi baru dari halaman Reservasi untuk melihat data di sini.</td></tr>';
     } else {
-        tableBody.innerHTML = filtered
+        tableBody.innerHTML = paginatedItems
             .map((item) => {
                 const schedule =
                     escapeHTML(item.date) +
@@ -274,7 +376,7 @@ function render() {
                 } else if (item.status === "cancelled") {
                     actionHTML =
                         '<span class="text-[11px] font-semibold text-slate-400"><i class="fa-solid fa-ban mr-1"></i>Dibatalkan</span>';
-                } else if (hasVerifiedSlotConflict(item)) {
+                } else if (item.has_verified_conflict) {
                     actionHTML =
                         '<div class="inline-flex flex-col items-end gap-1.5">' +
                         '<span class="text-[10px] font-bold text-red-600">Slot sudah terisi</span>' +
@@ -346,14 +448,148 @@ function render() {
             .join("");
     }
 
-    document.getElementById("tableCount").textContent =
-        "Menampilkan " +
-        filtered.length +
-        " dari " +
-        transactionsState.length +
-        " transaksi";
+    const totalFiltered = Number(paginationMeta.total || 0);
+    const fromItem = Number(paginationMeta.from || 0);
+    const toItem = Number(paginationMeta.to || 0);
+    const currentPage = Number(paginationMeta.current_page || 1);
+    const lastPage = Number(paginationMeta.last_page || 1);
 
+    document.getElementById("tableCount").textContent =
+        totalFiltered > 0
+            ? `Menampilkan ${fromItem}–${toItem} dari ${totalFiltered} transaksi (Halaman ${currentPage} dari ${lastPage})`
+            : "Menampilkan 0 transaksi";
+
+    renderPaginationControls();
+}
+
+function renderAll() {
+    renderSummary();
+    renderTransactionsTable();
     renderUnitMonitoring();
+}
+
+// Payload hemat untuk pagination, search, & filter status (hanya 10 baris halaman aktif)
+async function fetchTransactionsPage(page = 1, syncUrl = true) {
+    const requestId = ++latestPageRequestId;
+    const params = buildQueryParams(page);
+    params.set("partial", "table");
+
+    const baseUrl = serverData.listUrl || "/admin/transaksi";
+    const requestUrl = `${baseUrl}?${params.toString()}`;
+
+    try {
+        const response = await fetch(requestUrl, {
+            headers: {
+                Accept: "application/json",
+                "X-Requested-With": "XMLHttpRequest"
+            }
+        });
+        const payload = await response.json();
+
+        if (requestId !== latestPageRequestId) return;
+
+        if (response.ok && payload.success && payload.paginated) {
+            paginatedItems = Array.isArray(payload.paginated.items)
+                ? payload.paginated.items
+                : [];
+            if (payload.paginated.pagination) {
+                paginationMeta = payload.paginated.pagination;
+            }
+
+            if (syncUrl && window.history && window.history.replaceState) {
+                const urlParams = buildQueryParams(paginationMeta.current_page);
+                if (urlParams.get("page") === "1" && !urlParams.has("search") && !urlParams.has("status")) {
+                    window.history.replaceState({}, "", baseUrl);
+                } else {
+                    window.history.replaceState({}, "", `${baseUrl}?${urlParams.toString()}`);
+                }
+            }
+
+            renderTransactionsTable();
+        }
+    } catch (error) {
+        console.error("Gagal memuat halaman transaksi:", error);
+    }
+}
+
+// Payload hemat untuk monitoring per tanggal
+async function fetchMonitoringData(date) {
+    const requestId = ++latestMonitorRequestId;
+    const baseUrl = serverData.listUrl || "/admin/transaksi";
+    const params = new URLSearchParams({
+        partial: "monitor",
+        monitor_date: date
+    });
+
+    try {
+        const response = await fetch(`${baseUrl}?${params.toString()}`, {
+            headers: {
+                Accept: "application/json",
+                "X-Requested-With": "XMLHttpRequest"
+            }
+        });
+        const payload = await response.json();
+
+        if (requestId !== latestMonitorRequestId) return;
+
+        if (response.ok && payload.success) {
+            if (Array.isArray(payload.monitoring_bookings)) {
+                monitoringBookingsState = payload.monitoring_bookings;
+            }
+            if (Array.isArray(payload.spaces)) {
+                spacesState = payload.spaces;
+            }
+            renderUnitMonitoring();
+        }
+    } catch (error) {
+        console.error("Gagal memuat data monitoring unit:", error);
+    }
+}
+
+// Refresh penuh (summary + tabel halaman aktif + monitoring tanggal aktif)
+async function fetchFullRefresh() {
+    const requestId = ++latestPageRequestId;
+    const params = buildQueryParams(paginationMeta.current_page || 1);
+    if (monitorDateInput && monitorDateInput.value) {
+        params.set("monitor_date", monitorDateInput.value);
+    }
+
+    const baseUrl = serverData.listUrl || "/admin/transaksi";
+
+    try {
+        const response = await fetch(`${baseUrl}?${params.toString()}`, {
+            headers: {
+                Accept: "application/json",
+                "X-Requested-With": "XMLHttpRequest"
+            }
+        });
+        const payload = await response.json();
+
+        if (requestId !== latestPageRequestId) return;
+
+        if (response.ok && payload.success) {
+            if (payload.summary) {
+                summaryState = payload.summary;
+            }
+            if (payload.paginated) {
+                paginatedItems = Array.isArray(payload.paginated.items)
+                    ? payload.paginated.items
+                    : [];
+                if (payload.paginated.pagination) {
+                    paginationMeta = payload.paginated.pagination;
+                }
+            }
+            if (Array.isArray(payload.monitoring_bookings)) {
+                monitoringBookingsState = payload.monitoring_bookings;
+            }
+            if (Array.isArray(payload.spaces)) {
+                spacesState = payload.spaces;
+            }
+            renderAll();
+        }
+    } catch (error) {
+        console.error("Gagal menyegarkan data transaksi:", error);
+    }
 }
 
 async function sendTransactionAction(url, confirmMessage, button) {
@@ -363,22 +599,42 @@ async function sendTransactionAction(url, confirmMessage, button) {
     button.disabled = true;
     button.textContent = "...";
 
+    const params = buildQueryParams(paginationMeta.current_page);
+    if (monitorDateInput && monitorDateInput.value) {
+        params.set("monitor_date", monitorDateInput.value);
+    }
+    const actionUrl = `${url}?${params.toString()}`;
+
     try {
-        const response = await fetch(url, {
+        const response = await fetch(actionUrl, {
             method: "PATCH",
             headers: {
-                "Accept": "application/json",
+                Accept: "application/json",
                 "X-CSRF-TOKEN": csrfToken
             }
         });
 
         const payload = await response.json();
 
+        if (payload.summary) {
+            summaryState = payload.summary;
+        }
+        if (payload.paginated) {
+            paginatedItems = Array.isArray(payload.paginated.items)
+                ? payload.paginated.items
+                : [];
+            if (payload.paginated.pagination) {
+                paginationMeta = payload.paginated.pagination;
+            }
+        }
+        if (Array.isArray(payload.monitoring_bookings)) {
+            monitoringBookingsState = payload.monitoring_bookings;
+        }
+
         if (!response.ok || !payload.success) {
             alert(payload.message || "Gagal memproses transaksi.");
-            if (Array.isArray(payload.transactions)) {
-                transactionsState = payload.transactions;
-                render();
+            if (payload.paginated) {
+                renderAll();
             } else {
                 button.disabled = false;
                 button.textContent = originalText;
@@ -386,10 +642,7 @@ async function sendTransactionAction(url, confirmMessage, button) {
             return;
         }
 
-        if (Array.isArray(payload.transactions)) {
-            transactionsState = payload.transactions;
-        }
-        render();
+        renderAll();
     } catch (error) {
         console.error("Gagal memproses aksi transaksi:", error);
         alert("Terjadi kesalahan jaringan saat memproses transaksi.");
@@ -402,7 +655,7 @@ tableBody.addEventListener("click", function (event) {
     const verifyBtn = event.target.closest("[data-verify]");
     if (verifyBtn) {
         const dbId = Number(verifyBtn.dataset.verify);
-        const item = transactionsState.find((tx) => tx.db_id === dbId);
+        const item = paginatedItems.find((tx) => tx.db_id === dbId);
         if (!item) return;
 
         const url = (serverData.verifyUrlTemplate || "/admin/transaksi/__ID__/verify")
@@ -419,7 +672,7 @@ tableBody.addEventListener("click", function (event) {
     const cancelBtn = event.target.closest("[data-cancel]");
     if (cancelBtn) {
         const dbId = Number(cancelBtn.dataset.cancel);
-        const item = transactionsState.find((tx) => tx.db_id === dbId);
+        const item = paginatedItems.find((tx) => tx.db_id === dbId);
         if (!item) return;
 
         const url = (serverData.cancelUrlTemplate || "/admin/transaksi/__ID__/cancel")
@@ -433,6 +686,18 @@ tableBody.addEventListener("click", function (event) {
     }
 });
 
+if (paginationControls) {
+    paginationControls.addEventListener("click", function (event) {
+        const btn = event.target.closest("button[data-page]");
+        if (!btn || btn.disabled) return;
+
+        const targetPage = Number(btn.dataset.page);
+        if (!targetPage || targetPage === Number(paginationMeta.current_page)) return;
+
+        fetchTransactionsPage(targetPage, true);
+    });
+}
+
 if (refreshButton) {
     refreshButton.addEventListener("click", async function () {
         const originalHTML = refreshButton.innerHTML;
@@ -440,19 +705,7 @@ if (refreshButton) {
         refreshButton.textContent = "Memuat...";
 
         try {
-            const response = await fetch(serverData.listUrl || "/admin/transaksi", {
-                headers: {
-                    "Accept": "application/json"
-                }
-            });
-            const payload = await response.json();
-            if (response.ok && payload.success) {
-                transactionsState = payload.transactions || [];
-                spacesState = payload.spaces || spacesState;
-                render();
-            }
-        } catch (error) {
-            console.error("Gagal memuat ulang data transaksi:", error);
+            await fetchFullRefresh();
         } finally {
             refreshButton.disabled = false;
             refreshButton.innerHTML = originalHTML;
@@ -460,17 +713,40 @@ if (refreshButton) {
     });
 }
 
-searchInput.addEventListener("input", render);
-statusFilter.addEventListener("change", render);
+searchInput.addEventListener("input", function () {
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(function () {
+        fetchTransactionsPage(1, true);
+    }, 250);
+});
 
-const monitorDate = document.getElementById("monitorDate");
-const now = new Date();
-monitorDate.value = new Date(
-    now.getTime() - now.getTimezoneOffset() * 60000
-).toISOString().split("T")[0];
+statusFilter.addEventListener("change", function () {
+    fetchTransactionsPage(1, true);
+});
 
-monitorDate.addEventListener("change", renderUnitMonitoring);
-document.getElementById("monitorTime").addEventListener("change", renderUnitMonitoring);
-document.getElementById("monitorDuration").addEventListener("change", renderUnitMonitoring);
+if (monitorDateInput) {
+    if (!monitorDateInput.value) {
+        const now = new Date();
+        monitorDateInput.value =
+            serverData.monitorDate ||
+            new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+                .toISOString()
+                .split("T")[0];
+    }
 
-render();
+    monitorDateInput.addEventListener("change", function () {
+        if (this.value) {
+            fetchMonitoringData(this.value);
+        }
+    });
+}
+
+if (monitorTimeInput) {
+    monitorTimeInput.addEventListener("change", renderUnitMonitoring);
+}
+
+if (monitorDurationInput) {
+    monitorDurationInput.addEventListener("change", renderUnitMonitoring);
+}
+
+renderAll();

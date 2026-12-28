@@ -48,14 +48,14 @@
 
             </ul>
 
-            {{-- LOGIN / PROFIL PENGGUNA --}}
-            <div class="relative flex items-center">
+            {{-- LOGIN / PROFIL PENGGUNA & HAMBURGER MOBILE --}}
+            <div class="relative flex items-center gap-2.5">
                 @guest
                     <a
                         href="{{ route('login') }}"
-                        class="rounded-md bg-red-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-red-200 transition hover:bg-red-700"
+                        class="rounded-md bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-red-200 transition hover:bg-red-700 sm:px-5 sm:py-2.5 sm:text-sm"
                     >
-                        <i class="fa-solid fa-arrow-right-to-bracket mr-2"></i>
+                        <i class="fa-solid fa-arrow-right-to-bracket mr-1.5 sm:mr-2"></i>
                         Join Us
                     </a>
                 @else
@@ -71,7 +71,7 @@
                         <button
                             type="button"
                             id="navProfileToggle"
-                            class="flex items-center gap-3 border-l border-slate-200 pl-4 text-left transition hover:opacity-85"
+                            class="flex items-center gap-3 border-l border-slate-200 pl-3 text-left transition hover:opacity-85 sm:pl-4"
                         >
                             <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-bold uppercase text-white">
                                 {{ $navInitials }}
@@ -126,9 +126,69 @@
                         </div>
                     </div>
                 @endguest
+
+                <button
+                    type="button"
+                    id="mobileMenuToggle"
+                    aria-expanded="false"
+                    aria-controls="mobileNavMenu"
+                    aria-label="Buka menu navigasi"
+                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:border-red-300 hover:bg-red-50 hover:text-red-600 md:hidden"
+                >
+                    <i id="mobileMenuIcon" class="fa-solid fa-bars text-base"></i>
+                </button>
             </div>
 
         </nav>
+
+        {{-- MENU NAVIGASI MOBILE --}}
+        <div id="mobileNavMenu" class="hidden border-t border-slate-100 bg-white pb-4 pt-3 md:hidden">
+            <ul class="space-y-1 text-sm font-medium text-slate-600">
+                <li>
+                    <a href="{{ route('beranda') }}"
+                       class="block rounded-lg px-3 py-2.5 {{ request()->routeIs('beranda') ? 'bg-red-50 font-semibold text-red-600' : 'transition hover:bg-slate-50 hover:text-red-600' }}">
+                        Home
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('fasilitas') }}"
+                       class="block rounded-lg px-3 py-2.5 {{ request()->routeIs('fasilitas') ? 'bg-red-50 font-semibold text-red-600' : 'transition hover:bg-slate-50 hover:text-red-600' }}">
+                        Our Space
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('beranda') }}#poin"
+                       class="block rounded-lg px-3 py-2.5 transition hover:bg-slate-50 hover:text-red-600">
+                        Tukar Poin
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('beranda') }}#faq"
+                       class="block rounded-lg px-3 py-2.5 transition hover:bg-slate-50 hover:text-red-600">
+                        FAQ
+                    </a>
+                </li>
+                @auth
+                    <li class="my-2 border-t border-slate-100 pt-2">
+                        @if (auth()->user()->role === 'staff')
+                            <a href="{{ route('admin.dashboard') }}"
+                               class="block rounded-lg px-3 py-2.5 font-semibold text-red-600 transition hover:bg-red-50">
+                                <i class="fa-solid fa-gauge-high mr-2"></i>Dashboard Admin
+                            </a>
+                        @else
+                            <a href="{{ route('reservasi') }}"
+                               class="block rounded-lg px-3 py-2.5 {{ request()->routeIs('reservasi') ? 'bg-red-50 font-semibold text-red-600' : 'transition hover:bg-slate-50 hover:text-red-600' }}">
+                                <i class="fa-regular fa-calendar-check mr-2 text-slate-400"></i>Reservasi Meja
+                            </a>
+                            <a href="{{ route('konfirmasi') }}"
+                               class="block rounded-lg px-3 py-2.5 {{ request()->routeIs('konfirmasi') ? 'bg-red-50 font-semibold text-red-600' : 'transition hover:bg-slate-50 hover:text-red-600' }}">
+                                <i class="fa-solid fa-file-invoice mr-2 text-slate-400"></i>Invoice &amp; Riwayat
+                            </a>
+                        @endif
+                    </li>
+                @endauth
+            </ul>
+        </div>
     </div>
 </header>
 
