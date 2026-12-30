@@ -100,10 +100,12 @@ class BookingConfirmationController extends Controller
         $bookings = $query->paginate(10)->withQueryString();
 
         $totalBookings = Booking::where('user_id', $user->id)->count();
+
         $verifiedHours = (int) Booking::where('user_id', $user->id)
             ->where('status', 'verified')
             ->sum('duration');
-        $userPoints    = (int) $user->points;
+
+        $userPoints = (int) $user->points;
 
         return view('pages.riwayat-booking', compact(
             'bookings',
@@ -115,19 +117,23 @@ class BookingConfirmationController extends Controller
         ));
     }
 
-    public function readNotification(Request $request, BookingNotification $notification): JsonResponse|RedirectResponse
-    {
-        if ($notification->user_id !== $request->user()->id) {
+    public function readNotification(
+        Request $request,
+        BookingNotification $notification
+    ): JsonResponse|RedirectResponse {
+        if ((int) $notification->user_id !== (int) $request->user()->id) {
             if ($request->expectsJson()) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Anda tidak memiliki akses ke notifikasi ini.',
                 ], 403);
             }
+
             abort(403);
         }
 
         $updateData = ['is_read' => true];
+
         if (Schema::hasColumn('booking_notifications', 'read_at')) {
             $updateData['read_at'] = now();
         }
@@ -147,6 +153,7 @@ class BookingConfirmationController extends Controller
     public function readAllNotifications(Request $request): JsonResponse|RedirectResponse
     {
         $updateData = ['is_read' => true];
+
         if (Schema::hasColumn('booking_notifications', 'read_at')) {
             $updateData['read_at'] = now();
         }
@@ -169,20 +176,23 @@ class BookingConfirmationController extends Controller
         );
     }
 
+    /**
+     * Mengirim E-Ticket & Invoice resmi reservasi ke email pengguna.
+     */
     public function sendInvoiceEmail(Request $request, Booking $booking): JsonResponse
     {
-        if ($booking->user_id !== $request->user()->id && $request->user()->role !== 'staff') {
+        if ((int) $booking->user_id !== (int) $request->user()->id && $request->user()->role !== 'staff') {
             return response()->json([
                 'success' => false,
                 'message' => 'Anda tidak memiliki akses ke invoice ini.',
             ], 403);
         }
 
-        $recipient = trim((string) $booking->customer_email);
+        $recipient = trim((string) ($booking->customer_email ?: $request->user()->email));
         if ($recipient === '' || !filter_var($recipient, FILTER_VALIDATE_EMAIL)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Alamat email pemesan tidak valid pada data reservasi ini.',
+                'message' => 'Alamat email pemesan tidak valid atau belum tersedia.',
             ], 422);
         }
 

@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-// Beranda & Autentikasi
+// Bagian Edmundt — Beranda & Autentikasi
 Route::get('/', [PageController::class, 'beranda'])
     ->name('beranda');
 
@@ -51,7 +51,7 @@ Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('auth')
     ->name('logout');
 
-// Katalog & Cek Ketersediaan Denah
+// Bagian Jiwa — Katalog & Cek Ketersediaan Denah
 Route::get('/fasilitas', [SpaceController::class, 'index'])
     ->name('fasilitas');
 
@@ -70,7 +70,7 @@ Route::post('/webhooks/midtrans', [BookingController::class, 'midtransWebhook'])
 
 Route::middleware('auth')->group(function () {
 
-    // Reservasi & Pembayaran
+    // Bagian Yusril — Reservasi & Pembayaran
     Route::get('/reservasi', [BookingController::class, 'reservasi'])
         ->name('reservasi');
 
@@ -80,7 +80,7 @@ Route::middleware('auth')->group(function () {
     Route::patch('/reservasi/{booking:booking_code}/pay', [BookingController::class, 'simulatePay'])
         ->name('reservasi.pay');
 
-    // Konfirmasi, Invoice, Riwayat & Notifikasi
+    // Bagian Irfan — Konfirmasi, Invoice, Riwayat & Notifikasi
     Route::get('/konfirmasi', [BookingConfirmationController::class, 'index'])
         ->name('konfirmasi');
 
@@ -93,6 +93,11 @@ Route::middleware('auth')->group(function () {
         [BookingConfirmationController::class, 'sendInvoiceEmail']
     )->middleware('throttle:5,1')->name('konfirmasi.sendEmail');
 
+    Route::post(
+        '/konfirmasi/{booking:booking_code}/send-invoice',
+        [BookingConfirmationController::class, 'sendInvoiceEmail']
+    )->middleware('throttle:5,1')->name('booking.sendInvoice');
+
     // Tandai satu notifikasi sudah dibaca
     Route::patch(
         '/konfirmasi/notifications/{notification}/read',
@@ -104,7 +109,6 @@ Route::middleware('auth')->group(function () {
         '/konfirmasi/notifications/read-all',
         [BookingConfirmationController::class, 'readAllNotifications']
     )->name('notifications.readAll');
-
 });
 
 /*
@@ -113,36 +117,39 @@ Route::middleware('auth')->group(function () {
 |--------------------------------------------------------------------------
 */
 
-Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(function () {
+Route::prefix('admin')
+    ->name('admin.')
+    ->middleware(['auth', 'staff'])
+    ->group(function () {
+        // Bagian Jiwa — Dashboard Inventaris, Denah Admin, & Update Data Ruang
+        Route::get('/dashboard', [AdminController::class, 'dashboard'])
+            ->name('dashboard');
 
-    Route::get('/dashboard', [AdminController::class, 'dashboard'])
-        ->name('dashboard');
+        Route::get('/denah', [AdminController::class, 'denah'])
+            ->name('denah');
 
-    Route::get('/denah', [AdminController::class, 'denah'])
-        ->name('denah');
+        Route::put('/spaces/{space}', [AdminController::class, 'updateSpace'])
+            ->name('spaces.update');
 
-    Route::put('/spaces/{space}', [AdminController::class, 'updateSpace'])
-        ->name('spaces.update');
+        Route::patch('/spaces/{space}/status', [AdminController::class, 'updateSpaceStatus'])
+            ->name('spaces.status');
 
-    Route::patch('/spaces/{space}/status', [AdminController::class, 'updateSpaceStatus'])
-        ->name('spaces.status');
+        Route::post('/spaces/set-all-available', [AdminController::class, 'setAllAvailable'])
+            ->name('spaces.allAvailable');
 
-    Route::post('/spaces/set-all-available', [AdminController::class, 'setAllAvailable'])
-        ->name('spaces.allAvailable');
+        // Bagian Yusril — Manajemen Transaksi
+        Route::get('/transaksi', [AdminController::class, 'transaksi'])
+            ->name('transaksi');
 
-    // Manajemen Transaksi
-    Route::get('/transaksi', [AdminController::class, 'transaksi'])
-        ->name('transaksi');
+        Route::patch('/transaksi/{booking}/verify', [AdminController::class, 'verifyTransaction'])
+            ->name('transaksi.verify');
 
-    Route::patch('/transaksi/{booking}/verify', [AdminController::class, 'verifyTransaction'])
-        ->name('transaksi.verify');
+        Route::patch('/transaksi/{booking}/cancel', [AdminController::class, 'cancelTransaction'])
+            ->name('transaksi.cancel');
 
-    Route::patch('/transaksi/{booking}/cancel', [AdminController::class, 'cancelTransaction'])
-        ->name('transaksi.cancel');
-
-    Route::get('/transaksi/export', [AdminController::class, 'exportCsv'])
-        ->name('transaksi.export');
-});
+        Route::get('/transaksi/export', [AdminController::class, 'exportCsv'])
+            ->name('transaksi.export');
+    });
 
 /*
 |--------------------------------------------------------------------------
