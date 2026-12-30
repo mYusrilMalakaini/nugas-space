@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -20,7 +21,10 @@
 
     @stack('styles')
 </head>
-<body class="@yield('body_class', "bg-white font-['Poppins'] text-slate-800 antialiased")">
+<body
+    class="@yield('body_class', "bg-white font-['Poppins'] text-slate-800 antialiased")"
+    data-forgot-step="{{ session('forgot_step', '') }}"
+>
     @yield('content')
 
     @stack('scripts')

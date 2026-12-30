@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Login - Urban Space')
@@ -23,12 +24,21 @@
         <span>Ke Beranda</span>
     </a>
 
+    @php
+        $forgotStep = session('forgot_step');
+        $forgotEmail = session('forgot_email', old('email'));
+        $isForgot = in_array($forgotStep, ['email', 'otp', 'reset']);
+    @endphp
+
     <!-- Login Wrapper -->
     <main class="relative z-10 mx-4 my-20 w-full max-w-sm">
         <div class="overflow-hidden rounded-2xl border border-white/80 bg-white shadow-2xl">
 
             <!-- Customer / Staff Tabs -->
-            <div class="flex border-b border-slate-200 bg-slate-50">
+            <div
+                id="loginTabs"
+                class="flex border-b border-slate-200 bg-slate-50 {{ $isForgot || old('form_type') === 'register' ? 'hidden' : '' }}"
+            >
                 <button
                     type="button"
                     id="tabCustomer"
@@ -60,38 +70,60 @@
                     </div>
 
                     <h1 id="loginTitle" class="text-lg font-bold text-slate-800">
-                        Login to your account
+                        @if ($forgotStep === 'email')
+                            Forgot Password?
+                        @elseif ($forgotStep === 'otp')
+                            Verify Your Email
+                        @elseif ($forgotStep === 'reset')
+                            Create New Password
+                        @elseif (old('form_type') === 'register')
+                            Create an Account
+                        @else
+                            Login to your account
+                        @endif
                     </h1>
 
                     <p id="loginSubtitle" class="mt-1 text-xs text-slate-400">
-                        Enter your credentials below
+                        @if ($forgotStep === 'email')
+                            Masukkan email terdaftar untuk menerima kode OTP.
+                        @elseif ($forgotStep === 'otp')
+                            Masukkan kode OTP yang telah dikirim ke email kamu.
+                        @elseif ($forgotStep === 'reset')
+                            Buat password baru untuk akun Urban Space kamu.
+                        @elseif (old('form_type') === 'register')
+                            Daftar akun Customer Urban Space
+                        @else
+                            Enter your credentials below
+                        @endif
                     </p>
                 </div>
+
+                <!-- Notification -->
+                @if (session('success'))
+                    <div class="mb-4 rounded-lg bg-green-50 p-3 text-xs text-green-700">
+                        {{ session('success') }}
+                    </div>
+                @endif
+
+                @if (session('error'))
+                    <div class="mb-4 rounded-lg bg-red-50 p-3 text-xs text-red-600">
+                        {{ session('error') }}
+                    </div>
+                @endif
 
                 <!-- LOGIN FORM -->
                 <form
                     id="loginForm"
                     action="{{ route('login.process') }}"
                     method="POST"
-                    class="{{ old('form_type') === 'register' ? 'hidden' : '' }}"
+                    class="{{ $isForgot || old('form_type') === 'register' ? 'hidden' : '' }}"
                 >
                     @csrf
+
                     <input type="hidden" name="role" id="loginRole" value="{{ old('role', 'customer') }}">
                     <input type="hidden" name="form_type" value="login">
 
-                    @if (session('success'))
-                        <div class="mb-4 rounded-lg bg-green-50 p-3 text-xs text-green-700">
-                            {{ session('success') }}
-                        </div>
-                    @endif
-
-                    @if (session('error'))
-                        <div class="mb-4 rounded-lg bg-red-50 p-3 text-xs text-red-600">
-                            {{ session('error') }}
-                        </div>
-                    @endif
-
-                    @if ($errors->any() && old('form_type') !== 'register')
+                    @if ($errors->any() && !$isForgot && old('form_type') !== 'register')
                         <div class="mb-4 rounded-lg bg-red-50 p-3 text-xs text-red-600">
                             @foreach ($errors->all() as $error)
                                 <p>{{ $error }}</p>
@@ -200,11 +232,10 @@
                     id="registerForm"
                     action="{{ route('register') }}"
                     method="POST"
-                    class="{{ old('form_type') === 'register' ? '' : 'hidden' }}"
+                    class="{{ old('form_type') === 'register' && !$isForgot ? '' : 'hidden' }}"
                 >
                     @csrf
 
-                    <!-- Penanda form pendaftaran -->
                     <input type="hidden" name="form_type" value="register">
 
                     <!-- Full Name -->
@@ -281,6 +312,7 @@
                             </button>
                         </div>
                     </div>
+
                     <!-- Confirm Password -->
                     <div class="mb-5">
                         <label for="confirmPassword" class="mb-2 block text-xs font-semibold text-slate-600">
@@ -344,6 +376,207 @@
                         class="block w-full rounded-lg border border-slate-300 py-2.5 text-center text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
                     >
                         Sign In
+                    </button>
+                </form>
+
+                <!-- FORGOT PASSWORD: EMAIL FORM -->
+                <form
+                    id="forgotPasswordForm"
+                    action="{{ route('password.email') }}"
+                    method="POST"
+                    class="{{ $forgotStep === 'email' ? '' : 'hidden' }}"
+                >
+                    @csrf
+
+                    <div class="mb-5">
+                        <label for="forgotEmail" class="mb-2 block text-xs font-semibold text-slate-600">
+                            Email Address
+                        </label>
+
+                        <div class="flex items-center rounded-lg border border-slate-300 transition focus-within:border-red-500 focus-within:ring-2 focus-within:ring-red-100">
+                            <i class="fa-regular fa-envelope ml-3 text-sm text-slate-400"></i>
+
+                            <input
+                                type="email"
+                                id="forgotEmail"
+                                name="email"
+                                value="{{ $forgotEmail }}"
+                                placeholder="john@doe.com"
+                                required
+                                autocomplete="email"
+                                class="w-full rounded-lg bg-transparent px-3 py-3 text-sm text-slate-800 outline-none placeholder:text-slate-400"
+                            >
+                        </div>
+                    </div>
+
+                    @if ($errors->any() && $forgotStep === 'email')
+                        <div class="mb-4 rounded-lg bg-red-50 p-3 text-xs text-red-600">
+                            @foreach ($errors->all() as $error)
+                                <p>{{ $error }}</p>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    <button
+                        type="submit"
+                        class="w-full rounded-lg bg-red-600 py-3 text-sm font-semibold text-white shadow-md shadow-red-600/20 transition hover:bg-red-700"
+                    >
+                        Kirim Kode OTP
+                    </button>
+
+                    <button
+                        type="button"
+                        id="backFromForgot"
+                        class="mt-4 block w-full text-center text-xs font-semibold text-slate-500 transition hover:text-red-600"
+                    >
+                        <i class="fa-solid fa-arrow-left mr-1"></i>
+                        Kembali ke Login
+                    </button>
+                </form>
+
+                <!-- FORGOT PASSWORD: OTP FORM -->
+                <form
+                    id="verifyOtpForm"
+                    action="{{ route('password.verify') }}"
+                    method="POST"
+                    class="{{ $forgotStep === 'otp' ? '' : 'hidden' }}"
+                >
+                    @csrf
+
+                    <input
+                        type="hidden"
+                        name="email"
+                        value="{{ $forgotEmail }}"
+                    >
+
+                    <div class="mb-5">
+                        <label for="otpInput" class="mb-2 block text-xs font-semibold text-slate-600">
+                            Kode OTP
+                        </label>
+
+                        <input
+                            type="text"
+                            id="otpInput"
+                            name="otp"
+                            inputmode="numeric"
+                            pattern="[0-9]{6}"
+                            maxlength="6"
+                            placeholder="Masukkan 6 digit OTP"
+                            required
+                            autocomplete="one-time-code"
+                            class="w-full rounded-lg border border-slate-300 bg-transparent px-4 py-3 text-center text-lg font-bold tracking-[0.5em] text-slate-800 outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100"
+                        >
+
+                        <p class="mt-2 text-xs text-slate-400">
+                            Kode OTP berlaku selama 5 menit.
+                        </p>
+                    </div>
+
+                    @if ($errors->any() && $forgotStep === 'otp')
+                        <div class="mb-4 rounded-lg bg-red-50 p-3 text-xs text-red-600">
+                            @foreach ($errors->all() as $error)
+                                <p>{{ $error }}</p>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    <button
+                        type="submit"
+                        class="w-full rounded-lg bg-red-600 py-3 text-sm font-semibold text-white shadow-md shadow-red-600/20 transition hover:bg-red-700"
+                    >
+                        Verifikasi OTP
+                    </button>
+
+                    <button
+                        type="button"
+                        id="backFromOtp"
+                        class="mt-4 block w-full text-center text-xs font-semibold text-slate-500 transition hover:text-red-600"
+                    >
+                        <i class="fa-solid fa-arrow-left mr-1"></i>
+                        Kembali
+                    </button>
+                </form>
+
+                <!-- FORGOT PASSWORD: RESET PASSWORD FORM -->
+                <form
+                    id="resetPasswordForm"
+                    action="{{ route('password.update') }}"
+                    method="POST"
+                    class="{{ $forgotStep === 'reset' ? '' : 'hidden' }}"
+                >
+                    @csrf
+
+                    <div class="mb-5">
+                        <label for="newPassword" class="mb-2 block text-xs font-semibold text-slate-600">
+                            Password Baru
+                        </label>
+
+                        <div class="flex items-center rounded-lg border border-slate-300 transition focus-within:border-red-500 focus-within:ring-2 focus-within:ring-red-100">
+                            <i class="fa-solid fa-lock ml-3 text-sm text-slate-400"></i>
+
+                            <input
+                                type="password"
+                                id="newPassword"
+                                name="password"
+                                placeholder="Minimal 8 karakter"
+                                minlength="8"
+                                required
+                                autocomplete="new-password"
+                                class="w-full rounded-lg bg-transparent px-3 py-3 text-sm text-slate-800 outline-none placeholder:text-slate-400"
+                            >
+
+                            <button
+                                type="button"
+                                class="toggle-password px-3 text-slate-400 transition hover:text-slate-700"
+                                data-target="newPassword"
+                            >
+                                <i class="fa-regular fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mb-5">
+                        <label for="newPasswordConfirmation" class="mb-2 block text-xs font-semibold text-slate-600">
+                            Konfirmasi Password Baru
+                        </label>
+
+                        <div class="flex items-center rounded-lg border border-slate-300 transition focus-within:border-red-500 focus-within:ring-2 focus-within:ring-red-100">
+                            <i class="fa-solid fa-lock ml-3 text-sm text-slate-400"></i>
+
+                            <input
+                                type="password"
+                                id="newPasswordConfirmation"
+                                name="password_confirmation"
+                                placeholder="Ulangi password baru"
+                                minlength="8"
+                                required
+                                autocomplete="new-password"
+                                class="w-full rounded-lg bg-transparent px-3 py-3 text-sm text-slate-800 outline-none placeholder:text-slate-400"
+                            >
+
+                            <button
+                                type="button"
+                                class="toggle-password px-3 text-slate-400 transition hover:text-slate-700"
+                                data-target="newPasswordConfirmation"
+                            >
+                                <i class="fa-regular fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    @if ($errors->any() && $forgotStep === 'reset')
+                        <div class="mb-4 rounded-lg bg-red-50 p-3 text-xs text-red-600">
+                            @foreach ($errors->all() as $error)
+                                <p>{{ $error }}</p>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    <button
+                        type="submit"
+                        class="w-full rounded-lg bg-red-600 py-3 text-sm font-semibold text-white shadow-md shadow-red-600/20 transition hover:bg-red-700"
+                    >
+                        Simpan Password Baru
                     </button>
                 </form>
 

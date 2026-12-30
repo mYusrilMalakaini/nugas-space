@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-// Bagian Edmund — Beranda & Autentikasi
+// Beranda & Autentikasi
 Route::get('/', [PageController::class, 'beranda'])
     ->name('beranda');
 
@@ -30,18 +30,19 @@ Route::middleware('guest')->group(function () {
         ->middleware('throttle:5,1')
         ->name('register');
 
-    // Forgot & Reset Password (Token berlaku 5 menit)
-    Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])
+    // Forgot Password dengan Verifikasi OTP 6 Digit (terintegrasi di halaman Login)
+    Route::get('/forgot-password', fn () => view('pages.forgot-password'))
         ->name('password.request');
 
-    Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])
+    Route::post('/forgot-password/send-otp', [AuthController::class, 'sendPasswordOtp'])
         ->middleware('throttle:5,1')
         ->name('password.email');
 
-    Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])
-        ->name('password.reset');
+    Route::post('/forgot-password/verify-otp', [AuthController::class, 'verifyPasswordOtp'])
+        ->middleware('throttle:5,1')
+        ->name('password.verify');
 
-    Route::post('/reset-password', [AuthController::class, 'resetPassword'])
+    Route::post('/forgot-password/reset', [AuthController::class, 'resetPassword'])
         ->middleware('throttle:5,1')
         ->name('password.update');
 });
@@ -50,7 +51,7 @@ Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('auth')
     ->name('logout');
 
-// Bagian Jiwa — Katalog & Cek Ketersediaan Denah
+// Katalog & Cek Ketersediaan Denah
 Route::get('/fasilitas', [SpaceController::class, 'index'])
     ->name('fasilitas');
 
@@ -69,7 +70,7 @@ Route::post('/webhooks/midtrans', [BookingController::class, 'midtransWebhook'])
 
 Route::middleware('auth')->group(function () {
 
-    // Bagian Yusril — Reservasi & Pembayaran (Wajib Login)
+    // Reservasi & Pembayaran
     Route::get('/reservasi', [BookingController::class, 'reservasi'])
         ->name('reservasi');
 
@@ -79,11 +80,10 @@ Route::middleware('auth')->group(function () {
     Route::patch('/reservasi/{booking:booking_code}/pay', [BookingController::class, 'simulatePay'])
         ->name('reservasi.pay');
 
-    // Bagian Irfan — Halaman konfirmasi, invoice, riwayat & notifikasi
+    // Konfirmasi, Invoice, Riwayat & Notifikasi
     Route::get('/konfirmasi', [BookingConfirmationController::class, 'index'])
         ->name('konfirmasi');
 
-    // Riwayat booking
     Route::get('/riwayat-booking', [BookingConfirmationController::class, 'history'])
         ->name('booking.history');
 
@@ -114,7 +114,7 @@ Route::middleware('auth')->group(function () {
 */
 
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(function () {
-    // Bagian Jiwa — Dashboard Inventaris, Denah Admin, & Update Data Ruang
+
     Route::get('/dashboard', [AdminController::class, 'dashboard'])
         ->name('dashboard');
 
@@ -130,7 +130,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     Route::post('/spaces/set-all-available', [AdminController::class, 'setAllAvailable'])
         ->name('spaces.allAvailable');
 
-    // Bagian Yusril — Manajemen Transaksi
+    // Manajemen Transaksi
     Route::get('/transaksi', [AdminController::class, 'transaksi'])
         ->name('transaksi');
 

@@ -1,277 +1,368 @@
 
-// Mengambil elemen HTML
-const tabCustomer = document.getElementById("tabCustomer");
-const tabStaff = document.getElementById("tabStaff");
+document.addEventListener('DOMContentLoaded', function () {
 
-const emailInput = document.getElementById("emailInput");
-const passwordInput = document.getElementById("passwordInput");
+    // =========================
+    // ELEMENT LOGIN
+    // =========================
+    const tabCustomer = document.getElementById('tabCustomer');
+    const tabStaff = document.getElementById('tabStaff');
+    const loginTabs = document.getElementById('loginTabs');
 
-const loginTitle = document.getElementById("loginTitle");
-const loginSubtitle = document.getElementById("loginSubtitle");
+    const emailInput = document.getElementById('emailInput');
+    const passwordInput = document.getElementById('passwordInput');
 
-const togglePasswordBtn = document.getElementById("togglePasswordBtn");
-const eyeIcon = document.getElementById("eyeIcon");
+    const loginTitle = document.getElementById('loginTitle');
+    const loginSubtitle = document.getElementById('loginSubtitle');
 
-const loginForm = document.getElementById("loginForm");
-const toast = document.getElementById("toast");
+    const loginForm = document.getElementById('loginForm');
+    const registerForm = document.getElementById('registerForm');
 
-// Elemen Sign Up
-const registerForm = document.getElementById("registerForm");
-const signUpButton = document.getElementById("signUp");
-const backToLoginButton = document.getElementById("backToLogin");
+    const signUp = document.getElementById('signUp');
+    const backToLogin = document.getElementById('backToLogin');
 
-// Hidden input untuk role Laravel
-const loginRoleInput = document.getElementById("loginRole");
+    const loginRole = document.getElementById('loginRole');
 
-let currentRole = loginRoleInput
-    ? loginRoleInput.value || "customer"
-    : "customer";
+    // Forgot Password
+    const forgotPassword = document.getElementById('forgotPassword');
+    const forgotPasswordForm = document.getElementById('forgotPasswordForm');
+    const verifyOtpForm = document.getElementById('verifyOtpForm');
+    const resetPasswordForm = document.getElementById('resetPasswordForm');
 
-let toastTimer;
+    const backFromForgot = document.getElementById('backFromForgot');
+    const backFromOtp = document.getElementById('backFromOtp');
 
-// Mengganti tampilan tab
-function switchTab(role) {
+    const toast = document.getElementById('toast');
 
-    currentRole = role;
+    // =========================
+    // ELEMENT REGISTER
+    // =========================
+    const registerPassword = document.getElementById('registerPassword');
+    const confirmPassword = document.getElementById('confirmPassword');
 
-    // Sinkronisasi role dengan form Laravel
-    if (loginRoleInput) {
-        loginRoleInput.value = role;
+    // =========================
+    // STATE
+    // =========================
+    let currentRole = loginRole ? loginRole.value : 'customer';
+
+    const forgotForms = [
+        forgotPasswordForm,
+        verifyOtpForm,
+        resetPasswordForm
+    ];
+
+    // =========================
+    // HELPER FORM
+    // =========================
+    function hideForgotForms() {
+        forgotForms.forEach(function (form) {
+            if (form) {
+                form.classList.add('hidden');
+            }
+        });
     }
 
-    if (role === "staff") {
+    function hideAllForms() {
+        if (loginForm) loginForm.classList.add('hidden');
+        if (registerForm) registerForm.classList.add('hidden');
 
-        tabStaff.classList.add(
-            "border-red-600",
-            "bg-white",
-            "text-slate-900"
-        );
-
-        tabStaff.classList.remove(
-            "border-transparent",
-            "text-slate-500"
-        );
-
-        tabCustomer.classList.remove(
-            "border-red-600",
-            "bg-white",
-            "text-slate-900"
-        );
-
-        tabCustomer.classList.add(
-            "border-transparent",
-            "text-slate-500"
-        );
-
-        emailInput.placeholder = "staff@Urban.space";
-
-        loginTitle.textContent = "Staff Portal";
-        loginSubtitle.textContent = "Masuk dengan kredensial staf Urban";
-
-    } else {
-
-        tabCustomer.classList.add(
-            "border-red-600",
-            "bg-white",
-            "text-slate-900"
-        );
-
-        tabCustomer.classList.remove(
-            "border-transparent",
-            "text-slate-500"
-        );
-
-        tabStaff.classList.remove(
-            "border-red-600",
-            "bg-white",
-            "text-slate-900"
-        );
-
-        tabStaff.classList.add(
-            "border-transparent",
-            "text-slate-500"
-        );
-
-        emailInput.placeholder = "john@doe.com";
-
-        loginTitle.textContent = "Login to your account";
-        loginSubtitle.textContent = "Enter your credentials below";
-
+        hideForgotForms();
     }
 
-}
+    function showLoginTabs(show) {
+        if (!loginTabs) return;
 
-// Event untuk mengganti tab
-if (tabCustomer) {
-    tabCustomer.addEventListener("click", function() {
-        switchTab("customer");
-    });
-}
+        loginTabs.classList.toggle('hidden', !show);
+    }
 
-if (tabStaff) {
-    tabStaff.addEventListener("click", function() {
-        switchTab("staff");
-    });
-}
+    // =========================
+    // SWITCH CUSTOMER / STAFF
+    // =========================
+    function switchTab(role) {
+        currentRole = role;
 
-// Toggle password Login
-if (togglePasswordBtn && passwordInput && eyeIcon) {
-
-    togglePasswordBtn.addEventListener("click", function() {
-
-        if (passwordInput.type === "password") {
-
-            passwordInput.type = "text";
-
-            eyeIcon.classList.remove("fa-eye");
-            eyeIcon.classList.add("fa-eye-slash");
-
-        } else {
-
-            passwordInput.type = "password";
-
-            eyeIcon.classList.remove("fa-eye-slash");
-            eyeIcon.classList.add("fa-eye");
-
-        }
-
-    });
-
-}
-
-// Menampilkan toast
-function showToast(message) {
-
-    if (!toast) return;
-
-    clearTimeout(toastTimer);
-
-    toast.textContent = message;
-
-    toast.classList.remove("hidden");
-    toast.classList.add("block");
-
-    toastTimer = setTimeout(function() {
-
-        toast.classList.add("hidden");
-        toast.classList.remove("block");
-
-    }, 2500);
-
-}
-
-// Login form
-// Form dikirim langsung ke Laravel.
-// Tidak menggunakan simulasi sessionStorage/localStorage.
-
-// Forgot Password
-const forgotPassword = document.getElementById("forgotPassword");
-
-if (forgotPassword) {
-
-    forgotPassword.addEventListener("click", function(event) {
-
-        event.preventDefault();
-
-        showToast("Fitur reset kata sandi belum tersedia.");
-
-    });
-
-}
-
-// Sign Up
-if (signUpButton && loginForm && registerForm) {
-
-    signUpButton.addEventListener("click", function(event) {
-
-        event.preventDefault();
-
-        loginForm.classList.add("hidden");
-        registerForm.classList.remove("hidden");
-
-        // Sembunyikan pilihan Staff saat pendaftaran
-        if (tabStaff) {
-            tabStaff.classList.add("hidden");
+        if (loginRole) {
+            loginRole.value = role;
         }
 
         if (tabCustomer) {
-            tabCustomer.classList.add("hidden");
+            tabCustomer.classList.toggle('active', role === 'customer');
+            tabCustomer.classList.toggle('inactive', role !== 'customer');
         }
 
-        loginTitle.textContent = "Create an Account";
-        loginSubtitle.textContent = "Daftar akun Customer Urban Space";
-
-    });
-
-}
-
-// Kembali ke Login
-if (backToLoginButton && loginForm && registerForm) {
-
-    backToLoginButton.addEventListener("click", function(event) {
-
-        event.preventDefault();
-
-        registerForm.classList.add("hidden");
-        loginForm.classList.remove("hidden");
-
-        // Tampilkan kembali pilihan Customer dan Staff
         if (tabStaff) {
-            tabStaff.classList.remove("hidden");
+            tabStaff.classList.toggle('active', role === 'staff');
+            tabStaff.classList.toggle('inactive', role !== 'staff');
         }
 
-        if (tabCustomer) {
-            tabCustomer.classList.remove("hidden");
+        if (emailInput) {
+            emailInput.placeholder = role === 'staff'
+                ? 'Email Staff'
+                : 'Email Customer';
         }
 
-        // Kembalikan judul sesuai tab yang aktif
-        switchTab(currentRole);
+        if (loginTitle) {
+            loginTitle.textContent = role === 'staff'
+                ? 'Login Staff'
+                : 'Welcome Back!';
+        }
 
-    });
-
-}
-
-// Mempertahankan halaman Sign Up jika validasi Laravel gagal
-if (registerForm && !registerForm.classList.contains("hidden")) {
-
-    if (loginForm) {
-        loginForm.classList.add("hidden");
-    }
-
-    if (tabStaff) {
-        tabStaff.classList.add("hidden");
+        if (loginSubtitle) {
+            loginSubtitle.textContent = role === 'staff'
+                ? 'Masuk ke akun staff Urban Space'
+                : 'Login untuk melanjutkan ke Urban Space';
+        }
     }
 
     if (tabCustomer) {
-        tabCustomer.classList.add("hidden");
+        tabCustomer.addEventListener('click', function () {
+            switchTab('customer');
+        });
     }
 
-    loginTitle.textContent = "Create an Account";
-    loginSubtitle.textContent = "Daftar akun Customer Urban Space";
+    if (tabStaff) {
+        tabStaff.addEventListener('click', function () {
+            switchTab('staff');
+        });
+    }
 
-}
+    // =========================
+    // TOGGLE PASSWORD
+    // =========================
+    document.querySelectorAll('.toggle-password').forEach(function (button) {
+        button.addEventListener('click', function () {
+            const targetId = button.dataset.target;
+            const input = document.getElementById(targetId);
 
-// Toggle Password Sign Up
-document.querySelectorAll(".toggle-password").forEach(function(button) {
+            if (!input) return;
 
-    button.addEventListener("click", function() {
-
-        const targetId = button.dataset.target;
-        const input = document.getElementById(targetId);
-        const icon = button.querySelector("i");
-
-        if (!input || !icon) return;
-
-        const isPassword = input.type === "password";
-
-        input.type = isPassword ? "text" : "password";
-
-        icon.classList.toggle("fa-eye", !isPassword);
-        icon.classList.toggle("fa-eye-slash", isPassword);
-
+            input.type = input.type === 'password'
+                ? 'text'
+                : 'password';
+        });
     });
 
-});
+    // Support toggle password login lama
+    const togglePasswordBtn = document.getElementById('togglePasswordBtn');
 
-// Mengatur tampilan tab sesuai role sebelumnya
-switchTab(currentRole);
+    if (
+        togglePasswordBtn &&
+        !togglePasswordBtn.classList.contains('toggle-password')
+    ) {
+        togglePasswordBtn.addEventListener('click', function () {
+            if (!passwordInput) return;
+
+            passwordInput.type = passwordInput.type === 'password'
+                ? 'text'
+                : 'password';
+        });
+    }
+
+    // =========================
+    // TOAST
+    // =========================
+    function showToast(message, type = 'success') {
+        if (!toast) return;
+
+        toast.textContent = message;
+        toast.classList.remove('hidden', 'success', 'error');
+        toast.classList.add(type);
+
+        setTimeout(function () {
+            toast.classList.add('hidden');
+        }, 3000);
+    }
+
+    // =========================
+    // FORGOT PASSWORD
+    // =========================
+    function showForgotStep(step) {
+        hideAllForms();
+        showLoginTabs(false);
+
+        if (step === 'email' && forgotPasswordForm) {
+            forgotPasswordForm.classList.remove('hidden');
+
+            if (loginTitle) {
+                loginTitle.textContent = 'Forgot Password?';
+            }
+
+            if (loginSubtitle) {
+                loginSubtitle.textContent =
+                    'Masukkan email akun kamu untuk menerima kode OTP.';
+            }
+
+            const input = document.getElementById('forgotEmail');
+
+            if (input) {
+                input.focus();
+            }
+        }
+
+        if (step === 'otp' && verifyOtpForm) {
+            verifyOtpForm.classList.remove('hidden');
+
+            if (loginTitle) {
+                loginTitle.textContent = 'Verifikasi OTP';
+            }
+
+            if (loginSubtitle) {
+                loginSubtitle.textContent =
+                    'Masukkan 6 digit kode OTP yang dikirim ke email kamu.';
+            }
+
+            const input = document.getElementById('otp');
+
+            if (input) {
+                input.focus();
+            }
+        }
+
+        if (step === 'reset' && resetPasswordForm) {
+            resetPasswordForm.classList.remove('hidden');
+
+            if (loginTitle) {
+                loginTitle.textContent = 'Buat Password Baru';
+            }
+
+            if (loginSubtitle) {
+                loginSubtitle.textContent =
+                    'Masukkan password baru untuk akun kamu.';
+            }
+        }
+    }
+
+    // Klik Forgot Password
+    if (forgotPassword) {
+        forgotPassword.addEventListener('click', function (event) {
+            event.preventDefault();
+
+            showForgotStep('email');
+        });
+    }
+
+    // Kembali dari form email ke Login
+    if (backFromForgot) {
+        backFromForgot.addEventListener('click', function () {
+            hideAllForms();
+
+            if (loginForm) {
+                loginForm.classList.remove('hidden');
+            }
+
+            showLoginTabs(true);
+            switchTab(currentRole);
+        });
+    }
+
+    // Kembali dari OTP ke form email
+    if (backFromOtp) {
+        backFromOtp.addEventListener('click', function () {
+            showForgotStep('email');
+        });
+    }
+
+    // =========================
+    // VALIDASI INPUT OTP
+    // =========================
+    const otpInput = document.getElementById('otp');
+
+    if (otpInput) {
+        otpInput.addEventListener('input', function () {
+            otpInput.value = otpInput.value
+                .replace(/\D/g, '')
+                .slice(0, 6);
+        });
+    }
+
+    // =========================
+    // SIGN UP
+    // =========================
+    if (signUp) {
+        signUp.addEventListener('click', function () {
+            hideAllForms();
+
+            if (registerForm) {
+                registerForm.classList.remove('hidden');
+            }
+
+            showLoginTabs(false);
+
+            if (loginTitle) {
+                loginTitle.textContent = 'Create Account';
+            }
+
+            if (loginSubtitle) {
+                loginSubtitle.textContent =
+                    'Daftar untuk mulai menggunakan Urban Space';
+            }
+        });
+    }
+
+    // Kembali dari Register ke Login
+    if (backToLogin) {
+        backToLogin.addEventListener('click', function () {
+            hideAllForms();
+
+            if (loginForm) {
+                loginForm.classList.remove('hidden');
+            }
+
+            showLoginTabs(true);
+            switchTab(currentRole);
+        });
+    }
+
+    // =========================
+    // VALIDASI REGISTER
+    // =========================
+    if (registerForm) {
+        registerForm.addEventListener('submit', function (event) {
+            if (
+                registerPassword &&
+                confirmPassword &&
+                registerPassword.value !== confirmPassword.value
+            ) {
+                event.preventDefault();
+
+                showToast(
+                    'Konfirmasi password tidak cocok.',
+                    'error'
+                );
+
+                confirmPassword.focus();
+            }
+        });
+    }
+
+    // =========================
+    // INITIAL VIEW
+    // =========================
+    const initialForgotStep =
+        document.body.dataset.forgotStep || '';
+
+    const isRegisterVisible =
+        registerForm &&
+        !registerForm.classList.contains('hidden');
+
+    if (['email', 'otp', 'reset'].includes(initialForgotStep)) {
+
+        // Tampilkan tahap sesuai session Laravel
+        showForgotStep(initialForgotStep);
+
+    } else if (isRegisterVisible) {
+
+        showLoginTabs(false);
+
+    } else {
+
+        hideForgotForms();
+
+        if (loginForm) {
+            loginForm.classList.remove('hidden');
+        }
+
+        showLoginTabs(true);
+        switchTab(currentRole);
+    }
+
+});
