@@ -182,7 +182,7 @@
                                 <span id="inv-sum-total" class="text-2xl font-extrabold text-red-600">—</span>
                             </div>
                             <div class="no-print flex flex-wrap gap-2 pt-3">
-                                <button id="btn-email-share" class="flex-1 rounded-lg bg-red-600 px-3 py-2.5 font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50" disabled>
+                                <button id="btn-email-share" type="button" class="flex-1 rounded-lg bg-red-600 px-3 py-2.5 font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50" disabled>
                                     <i class="fa-regular fa-envelope mr-1"></i> Kirim ke Email
                                 </button>
                             </div>
@@ -254,7 +254,7 @@
                     <div class="space-y-4 bg-slate-50 p-6">
                         <div class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Pratinjau Pesan Otomatis</div>
 
-<div class="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div class="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                             <div class="flex items-center justify-between">
                                 <span class="text-[11px] font-bold text-red-600">Konfirmasi Email (E-Ticket)</span>
                                 <span class="text-[10px] text-slate-400">Email notifikasi Urban Space</span>
@@ -274,7 +274,6 @@
     @include('partials.footer', ['marginTop' => 'mt-16'])
 @endsection
 
-
 @push('scripts')
     <script>
         window.bookingPageData = {
@@ -284,11 +283,13 @@
             userPoints: @json($userPoints ?? (int) (auth()->user()?->points ?? 0)),
             selectedCode: @json(request('code')),
             payUrlTemplate: @json(url('/reservasi/__CODE__/pay')),
+            emailUrlTemplate: @json(url('/konfirmasi/__CODE__/send-invoice')),
             readOneUrlTemplate: @json(url('/konfirmasi/notifications/__ID__/read')),
             readAllUrl: @json(route('notifications.readAll')),
             csrfToken: @json(csrf_token())
         };
     </script>
+
     <script
         src="{{ config('services.midtrans.is_production') ? 'https://app.midtrans.com/snap/snap.js' : 'https://app.sandbox.midtrans.com/snap/snap.js' }}"
         data-client-key="{{ config('services.midtrans.client_key') }}">

@@ -8,6 +8,8 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
@@ -97,10 +99,12 @@ class BookingConfirmationController extends Controller
         $bookings = $query->paginate(10)->withQueryString();
 
         $totalBookings = Booking::where('user_id', $user->id)->count();
+
         $verifiedHours = (int) Booking::where('user_id', $user->id)
             ->where('status', 'verified')
             ->sum('duration');
-        $userPoints    = (int) $user->points;
+
+        $userPoints = (int) $user->points;
 
         return view('pages.riwayat-booking', compact(
             'bookings',
@@ -112,19 +116,23 @@ class BookingConfirmationController extends Controller
         ));
     }
 
-    public function readNotification(Request $request, BookingNotification $notification): JsonResponse|RedirectResponse
-    {
-        if ($notification->user_id !== $request->user()->id) {
+    public function readNotification(
+        Request $request,
+        BookingNotification $notification
+    ): JsonResponse|RedirectResponse {
+        if ((int) $notification->user_id !== (int) $request->user()->id) {
             if ($request->expectsJson()) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Anda tidak memiliki akses ke notifikasi ini.',
                 ], 403);
             }
+
             abort(403);
         }
 
         $updateData = ['is_read' => true];
+
         if (Schema::hasColumn('booking_notifications', 'read_at')) {
             $updateData['read_at'] = now();
         }
@@ -144,6 +152,7 @@ class BookingConfirmationController extends Controller
     public function readAllNotifications(Request $request): JsonResponse|RedirectResponse
     {
         $updateData = ['is_read' => true];
+
         if (Schema::hasColumn('booking_notifications', 'read_at')) {
             $updateData['read_at'] = now();
         }
@@ -164,5 +173,113 @@ class BookingConfirmationController extends Controller
             'success',
             'Semua notifikasi berhasil ditandai sudah dibaca.'
         );
+    }
+
+    /**
+     * Mengirim invoice reservasi ke email pengguna.
+     */
+    public function sendInvoiceEmail(
+        Request $request,
+        Booking $booking
+    ): JsonResponse {
+        // Pastikan booking hanya dapat diakses oleh pemiliknya.
+        if ((int) $booking->user_id !== (int) $request->user()->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda tidak memiliki akses ke invoice ini.',
+            ], 403);
+        }
+
+        $booking->load('space');
+
+        $recipient = $booking->customer_email
+            ?: $request->user()->email;
+
+        if (!$recipient || !filter_var($recipient, FILTER_VALIDATE_EMAIL)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Alamat email tidak valid atau belum tersedia.',
+            ], 422);
+        }
+
+        try {
+            $spaceName = $booking->space?->name ?? '-';
+
+            $bookingDate = $booking->booking_date
+                ? Carbon::parse($booking->booking_date)->format('d-m-Y')
+                : '-';
+
+            $startTime = $booking->start_time
+                ? substr((string) $booking->start_time, 0, 5)
+                : '-';
+
+            $endTime = $booking->end_time
+                ? substr((string) $booking->end_time, 0, 5)
+                : '-';
+
+            $totalPrice = 'Rp' . number_format(
+                (float) $booking->total_price,
+                0,
+                ',',
+                '.'
+            );
+
+            $status = strtoupper(
+                str_replace('_', ' ', (string) $booking->status)
+            );
+
+            $message = "
+Halo {$booking->customer_name},
+
+Terima kasih telah melakukan reservasi di Urban Space.
+
+Berikut adalah detail invoice reservasi Anda:
+
+========================================
+INVOICE RESERVASI URBAN SPACE
+========================================
+
+Kode Booking : {$booking->booking_code}
+Nama         : {$booking->customer_name}
+Email        : {$recipient}
+Tempat       : {$spaceName}
+Tanggal      : {$bookingDate}
+Waktu        : {$startTime} - {$endTime} WIB
+Durasi       : {$booking->duration} jam
+Total Biaya  : {$totalPrice}
+Status       : {$status}
+
+========================================
+
+Simpan email ini sebagai bukti informasi reservasi Anda.
+
+Terima kasih telah menggunakan layanan Urban Space.
+
+Salam,
+Tim Urban Space
+";
+
+            Mail::raw($message, function ($mail) use ($recipient, $booking) {
+                $mail->to($recipient)
+                    ->subject(
+                        'Invoice Reservasi Urban Space - ' . $booking->booking_code
+                    );
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Invoice berhasil dikirim ke ' . $recipient,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('Gagal mengirim invoice email.', [
+                'booking_code' => $booking->booking_code,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Email gagal dikirim. Periksa konfigurasi SMTP.',
+            ], 500);
+        }
     }
 }
