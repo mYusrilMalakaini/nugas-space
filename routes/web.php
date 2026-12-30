@@ -1,3 +1,4 @@
+
 <?php
 
 use App\Http\Controllers\BookingConfirmationController;
@@ -14,7 +15,7 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-// Bagian Edmund — Beranda & Autentikasi
+// Beranda & Autentikasi
 Route::get('/', [PageController::class, 'beranda'])
     ->name('beranda');
 
@@ -27,10 +28,20 @@ Route::post('/login', [AuthController::class, 'login'])
 Route::post('/register', [AuthController::class, 'register'])
     ->name('register');
 
+// Forgot Password - Terintegrasi dengan halaman Login
+Route::post('/forgot-password/send-otp', [AuthController::class, 'sendPasswordOtp'])
+    ->name('password.email');
+
+Route::post('/forgot-password/verify-otp', [AuthController::class, 'verifyPasswordOtp'])
+    ->name('password.verify');
+
+Route::post('/forgot-password/reset', [AuthController::class, 'resetPassword'])
+    ->name('password.update');
+
 Route::post('/logout', [AuthController::class, 'logout'])
     ->name('logout');
 
-// Bagian Jiwa — Katalog & Cek Ketersediaan Denah
+// Katalog & Cek Ketersediaan Denah
 Route::get('/fasilitas', [SpaceController::class, 'index'])
     ->name('fasilitas');
 
@@ -45,7 +56,7 @@ Route::get('/fasilitas/availability', [SpaceController::class, 'availability'])
 
 Route::middleware('auth')->group(function () {
 
-    // Bagian Yusril — Reservasi & Pembayaran (Wajib Login)
+    // Reservasi & Pembayaran
     Route::get('/reservasi', [BookingController::class, 'reservasi'])
         ->name('reservasi');
 
@@ -55,15 +66,13 @@ Route::middleware('auth')->group(function () {
     Route::patch('/reservasi/{booking:booking_code}/pay', [BookingController::class, 'simulatePay'])
         ->name('reservasi.pay');
 
-    // Bagian Irfan — Halaman konfirmasi, invoice, riwayat & notifikasi
+    // Konfirmasi, Invoice, Riwayat & Notifikasi
     Route::get('/konfirmasi', [BookingConfirmationController::class, 'index'])
         ->name('konfirmasi');
 
-    // Riwayat booking
     Route::get('/riwayat-booking', [BookingConfirmationController::class, 'history'])
         ->name('booking.history');
 
-    // Tandai semua notifikasi sudah dibaca
     Route::patch(
         '/konfirmasi/notifications/read-all',
         [BookingConfirmationController::class, 'readAllNotifications']
@@ -78,7 +87,7 @@ Route::middleware('auth')->group(function () {
 */
 
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(function () {
-    // Bagian Jiwa — Dashboard Inventaris, Denah Admin, & Update Data Ruang
+
     Route::get('/dashboard', [AdminController::class, 'dashboard'])
         ->name('dashboard');
 
@@ -94,7 +103,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     Route::post('/spaces/set-all-available', [AdminController::class, 'setAllAvailable'])
         ->name('spaces.allAvailable');
 
-    // Bagian Yusril — Manajemen Transaksi
+    // Manajemen Transaksi
     Route::get('/transaksi', [AdminController::class, 'transaksi'])
         ->name('transaksi');
 
